@@ -115,19 +115,6 @@ function hasPoleGPS(gps){
  return !!gps&&[gps.lat,gps.lng].every(v=>v!=null&&String(v).trim()!=='')&&isValidCoordinate(+gps.lat,+gps.lng);
 }
 function coordinateText(gps){return Number(gps.lat).toFixed(5)+', '+Number(gps.lng).toFixed(5)}
-function renderCoordinateList(rows){
- const root=$('mapNumbers');root.replaceChildren();
- root.hidden=$('coords').getAttribute('aria-pressed')!=='true';
- for(const row of rows){
-  const btn=document.createElement('button'),name=document.createElement('strong'),value=document.createElement('span');
-  btn.type='button';name.textContent=row.pole;
-  if($('mapProject').value==='all')name.textContent+=' · '+projectName(row.projectId);
-  value.textContent=hasPoleGPS(row.gps)?coordinateText(row.gps):'ยังไม่มีพิกัด';
-  btn.append(name,value);
-  btn.onclick=()=>V5.openPole(row.projectId||'legacy',row.pole);
-  root.append(btn);
- }
-}
 function polePin(r){
  const d=r.damage==null?null:Number(r.damage),level=d==null?'–':Number(d);
  const tone=d==null?'gray':d===0?'green':d<=2?'yellow':d===3?'orange':'red';
@@ -140,7 +127,7 @@ let pinLeaders;
 function pinScale(){
  const el=$('map'),size=map.getSize();
  const xy=$('coords').getAttribute('aria-pressed')==='true';
- el.classList.toggle('noXY',!xy);$('mapNumbers').hidden=!xy;
+ el.classList.toggle('noXY',!xy);
  map.off('moveend resize',pinScale).on('moveend resize',pinScale);
  if(!size.x||!size.y)return;
  if(!pinLeaders)pinLeaders=L.layerGroup().addTo(map);
@@ -154,7 +141,6 @@ function pinScale(){
   if(p.x>=0&&p.x<=size.x&&p.y>=0&&p.y<=size.y)items.push({marker,node,p,group});
  }
  const placed=[{x:0,y:0,w:50,h:84}];
- const overflow=[];
  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
  const hits=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
  for(const item of items){
@@ -180,7 +166,7 @@ function pinScale(){
   if(!best){
    for(let y=2;y+h<=size.y-19;y+=h)for(let x=2;x+w<=size.x-2;x+=w)tryAt(x+w/2,y+top);
   }
-  if(!best){overflow.push(item);continue}
+  if(!best)continue;
   const {dx,dy,rect}=best;placed.push(rect);
   group.style.transform='translate('+dx+'px,'+dy+'px)';
   const length=Math.hypot(dx,dy);
@@ -191,24 +177,11 @@ function pinScale(){
    L.circleMarker(start,{...opts,color:'white',fillColor:'#22589e',fillOpacity:1,radius:4}).addTo(pinLeaders);
   }
  }
- // If there is physically no space left, keep every pin and provide a readable list.
- let list=$('visiblePoles');
- if(!list){
-  list=document.createElement('div');list.id='visiblePoles';el.after(list);
- }
- list.replaceChildren();list.hidden=xy||!overflow.length;
- if(!xy&&overflow.length){
-  list.textContent='หมุดอยู่ใกล้กัน · แตะรายการเพื่อดูรายละเอียด';
-  for(const {marker,group} of items){
-   const b=document.createElement('button');b.type='button';b.style.display='block';
-   b.textContent=group.querySelector('.poleLabel').textContent+(xy?' · '+group.querySelector('.xy').textContent:'');
-   b.onclick=()=>marker.fire('click');list.append(b);
-  }
- }
+
 }
 $('coords').onclick=()=>{
  const on=$('coords').getAttribute('aria-pressed')!=='true';
- $('coords').setAttribute('aria-pressed',String(on));$('coords').textContent='พิกัด • '+(on?'เปิด':'ปิด');$('mapNumbers').hidden=!on;if(map)pinScale();
+ $('coords').setAttribute('aria-pressed',String(on));$('coords').textContent='พิกัด • '+(on?'เปิด':'ปิด');if(map)pinScale();
 };
 function step(i){
  document.querySelectorAll('#scan > .card').forEach((el,j)=>el.hidden=i!==j);

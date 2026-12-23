@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/v5.css">
 <link rel="stylesheet" href="css/v5-enhancements.css?v=20261117">
-<link rel="stylesheet" href="css/field.css?v=history26">
+<link rel="stylesheet" href="css/field.css?v=fullmap27">
 <style>
 #pageLinks{position:sticky;top:0;z-index:990;display:flex;justify-content:space-between;background:#f3f7fc;padding:4px 0;margin-bottom:6px;border-bottom:1px solid #d8e4f3}
 #pageLinks button{min-height:44px;padding:0 12px;border-radius:10px;background:white;border:1px solid #d7e4f5}
@@ -23,7 +23,6 @@
 .leaflet-marker-icon.pin.leaflet-interactive{pointer-events:none}
 .pinArt{pointer-events:auto;display:block;position:relative;width:32px;height:32px}
 .pin .poleLabel,.pin .xy{background:#fffffff5;line-height:16px;box-shadow:0 1px 4px #122e5026}
-#visiblePoles{max-height:180px;overflow:auto;font-size:13px;padding:8px}
 </style></head>
 <body class="locked">
 <section id="gate">
@@ -125,7 +124,7 @@
 
 <div class="card">
 <div class="line"><button id="coords" aria-pressed="true">พิกัด • เปิด</button><select aria-label="โครงการ" id="mapProject" onchange="loadMap()"></select></div>
-<div id="map"></div><div id="mapNumbers" aria-label="รายชื่อเสาและพิกัด"></div>
+<div id="map"></div>
 <details><summary>ตำแหน่งของฉันและคำอธิบายสี</summary>
 <p class="note">เทา ยังไม่ตรวจ · เขียว 0 · เหลือง 1–2 · ส้ม 3 · แดง 4–5<br>ใช้ระดับสูงสุดจากผลล่าสุดรายลูก รวมผลจำลอง</p>
 <button class="btn light" onclick="locateMeOnMap(true)">กลับไปตำแหน่งปัจจุบัน</button>
@@ -218,6 +217,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="js/core.js?v=history26"></script><script src="js/firebase.js?v=23"></script>
-<script src="js/field.js?v=history26"></script></body>
+<script src="js/core.js?v=fullmap27"></script><script src="js/firebase.js?v=23"></script>
+<script src="js/field.js?v=fullmap27"></script></body>
 </html>

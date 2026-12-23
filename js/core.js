@@ -669,7 +669,6 @@ function loadMap(){
  .forEach(r=>{const k=(r.projectId||'legacy')+'::'+String(r.pole).toLowerCase();if(!latest.has(k))latest.set(k,r)});
  const summaries=window.V5?window.V5.mapSummaries(chosen):[...latest.values()];
  const points=summaries.filter(r=>hasPoleGPS(r.gps));
- renderCoordinateList(summaries);
 
  points.forEach(r=>{
   const marker=polePin(r).addTo(map);
