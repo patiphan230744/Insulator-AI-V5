@@ -121,14 +121,45 @@
    '<p>📍 '+(latestGPS?Number(latestGPS.lat).toFixed(6)+', '+Number(latestGPS.lng).toFixed(6):'ไม่มีพิกัด')+'</p>';
   root.append(head);
   const imageRecord=rs.find(x=>x.image);
-  if(imageRecord){const photo=document.createElement('img');photo.src=imageRecord.image;photo.alt='ภาพการตรวจสอบล่าสุดของเสา '+pole;photo.className='pole-photo';root.append(photo);}
+  const photo=document.createElement('img'),caption=document.createElement('div');
+  const choices=new Map();
+  function preview(record,reveal=false){
+   photo.alt='ภาพตรวจ '+(record.insulatorId||pole);
+   photo.src=record.image;
+   caption.textContent=photo.alt+' · '+dateText(record.date);
+   choices.forEach((button,item)=>{
+    const active=item===record;
+    button.setAttribute('aria-pressed',String(active));
+    button.style.boxShadow=active?'0 0 0 3px #125ccb':'none';
+   });
+   if(reveal)photo.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  if(imageRecord){
+   caption.className='note';
+   caption.setAttribute('aria-live','polite');
+   photo.className='pole-photo';
+   photo.style.height='min(34vh,280px)';
+   photo.style.scrollMarginTop='32px';
+   root.append(caption,photo);
+  }
   const title=document.createElement('h3');title.textContent='ผลตรวจลูกถ้วยแต่ละลูก';root.append(title);
   for(let i=1;i<=p.units;i++){
    const id=idAt(pole,i),r=latestByIns.get(id),div=document.createElement('div');div.className='ins-row';
    div.innerHTML='<div><b>'+esc(id)+'</b><small>'+(r?'ตรวจล่าสุด '+esc(dateText(r.date)):'ยังไม่มีผลตรวจ')+'</small></div><span style="color:'+statusColor(r?.damage)+'">'+status(r?.damage)+'</span><button class="btn light">ตรวจลูกนี้</button>';
-   if(r?.image){const thumb=document.createElement('img');thumb.src=r.image;thumb.alt='ภาพ '+id;thumb.className='ins-thumb';div.prepend(thumb);}
-   div.querySelector('button').onclick=()=>startInspection(pid,pole,id);root.append(div);
+   div.querySelector('.btn').onclick=()=>startInspection(pid,pole,id);
+   if(r?.image){
+    const button=document.createElement('button'),thumb=document.createElement('img');
+    button.type='button';
+    button.setAttribute('aria-label','ดูภาพ '+id);
+    button.style.cssText='padding:0;border-radius:9px;line-height:0;flex:none';
+    thumb.src=r.image;thumb.alt='';thumb.className='ins-thumb';
+    button.append(thumb);div.prepend(button);
+    choices.set(r,button);
+    button.onclick=()=>preview(r,true);
+   }
+   root.append(div);
   }
+  if(imageRecord)preview(imageRecord);
   const historyTitle=document.createElement('h3');historyTitle.textContent='ประวัติการตรวจสอบ';root.append(historyTitle);
   if(!rs.length){const empty=document.createElement('p');empty.textContent='ยังไม่มีรายการตรวจสอบ';root.append(empty);}
   for(const r of rs.slice(0,30)){
