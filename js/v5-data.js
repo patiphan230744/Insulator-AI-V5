@@ -97,7 +97,7 @@
    visited.add(k);
    const items=getRecords(pid,r.pole),latestByIns=new Map();
    for(const x of items.sort((a,b)=>new Date(b.date)-new Date(a.date))){if(!latestByIns.has(x.insulatorId||'legacy'))latestByIns.set(x.insulatorId||'legacy',x);}
-   const valid=items.find(x=>x.gps&&isValidCoordinate(Number(x.gps.lat),Number(x.gps.lng)));
+   const valid=items.find(x=>hasPoleGPS(x.gps));
    const savedPole=lookup(pid,r.pole);
    const coordinate=valid?.gps||savedPole?.gps||null;
    const worst=Math.max(...[...latestByIns.values()].map(x=>Number(x.damage)||0));
@@ -105,7 +105,7 @@
   }
   // Also show poles with coordinates that have not been inspected yet (neutral marker).
   for(const p of poles){if(window.isLegacyProjectLike?.(p.projectId)||((chosen!=='all'&&chosen!==p.projectId))||visited.has(key(p.projectId,p.pole)))continue;
-   if(p.gps)result.push({pole:p.pole,projectId:p.projectId,gps:p.gps,damage:null,inspector:'ยังไม่ตรวจ',dirt:'–',status:'inspected'});
+   result.push({pole:p.pole,projectId:p.projectId,gps:p.gps,damage:null,inspector:'ยังไม่ตรวจ',dirt:'–',status:'inspected'});
   }
   return result;
  }

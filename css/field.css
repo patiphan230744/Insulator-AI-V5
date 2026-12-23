@@ -48,7 +48,7 @@ nav button{font-size:12px;padding:9px 0;color:#536982}nav button span{height:24p
 #map{height:max(260px,calc(100dvh - 345px - env(safe-area-inset-bottom)));margin-top:7px}
 .pin{text-align:center;font:700 12px system-ui;color:#10223d;white-space:nowrap}
 .poleLabel,.xy{position:absolute;left:50%;transform:translateX(-50%);top:-30px;text-shadow:0 0 3px white,1px 1px white,-1px -1px white;background:#ffffffcf;border-radius:5px;padding:0 3px}
-.xy{font-size:11px;top:34px}.noXY .xy,.far .xy,.far .poleLabel,.dense .xy,.dense .poleLabel{display:none}
+.xy{display:block;font-size:12px;top:35px;width:max-content;color:#10223d;white-space:nowrap;font-variant-numeric:tabular-nums}#map.noXY .xy{display:none}
 .bolt{position:relative;border-radius:50%;background:#132440;border:2px solid #f2b22c;width:32px;height:32px}
 .bolt:before{background:#ffd355}.bolt b{position:absolute;right:-8px;top:-11px;border-radius:50%;border:2px solid white;width:22px;height:22px;line-height:18px;color:white}
 .gray{background:#57677c}.green{background:#087941}.yellow{background:#ffdc47;color:#222!important}.orange{background:#ff942b;color:#321600!important}.red{background:#c92140}
@@ -57,3 +57,26 @@ dialog{width:min(450px,94%);max-height:80dvh;color:var(--ink);overflow-wrap:anyw
 @media(max-width:365px){.identity{font-size:18px}header{padding:8px}#modeTag{font-size:11px}.stats div{padding:10px}#access{padding:15px}}
 @media(max-height:735px){.stats div{padding:6px 12px}.stats b{font-size:22px}#recent{padding:5px}#recent button:nth-child(2){display:none}.sub{margin:4px 0 12px}.entry .identity{font-size:25px}#access{padding:14px}#access label{margin-top:6px}}
 @media print{body>*:not(#printout){display:none!important}#printout{display:block!important}#printout article{break-inside:avoid;border-bottom:1px solid #ddd}#printout img{max-height:230px;max-width:100%}}
+
+#history .card{padding:13px}
+#historySummary:empty{display:none}
+#historyList.drill{max-height:none;overflow:visible}
+.historyRow{width:100%;display:flex;gap:9px;align-items:center;text-align:left;border-bottom:1px solid #dfe7f0;padding:11px 1px;color:#15365e}
+.historyText{flex:1;min-width:0;overflow-wrap:anywhere}
+.historyText strong,.historyText small{display:block}
+.historyText strong{font-size:16px}
+.historyText small{color:#54677e;font-size:12px;font-weight:400;margin-top:3px}
+.historyLevel{border-radius:16px;padding:4px 8px;font-size:12px;flex:none}
+.historyLevel.red,.historyLevel.gray,.historyLevel.green{color:white}
+.historyRow img,.noPhoto{width:54px;height:58px;object-fit:cover;flex:none;border-radius:9px}
+.noPhoto{background:#edf3fc;color:#627183;display:grid;place-items:center}
+.historyNav{position:sticky;top:0;z-index:2;background:white;border-bottom:1px solid #e3eaf3;margin-bottom:12px}
+.historyNav strong{overflow-wrap:anywhere;font-size:14px}
+.historyNav button{flex:none}
+#historyList .record img{max-height:46dvh}
+#historyList .record{overflow-wrap:anywhere}
+#mapNumbers{max-height:135px;overflow:auto}
+#mapNumbers button{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;text-align:left;border-bottom:1px solid #e1eaf6;color:#16355c;padding:5px 3px;flex-wrap:wrap}
+#mapNumbers span{font:600 13px system-ui;white-space:nowrap}
+#mapNumbers strong{font-size:13px;overflow-wrap:anywhere}
+#mapPage:has(#mapNumbers:not(:empty)) #map{height:max(250px,calc(100dvh - 465px - env(safe-area-inset-bottom)))}

@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/v5.css">
 <link rel="stylesheet" href="css/v5-enhancements.css?v=20261117">
-<link rel="stylesheet" href="css/field.css?v=23">
+<link rel="stylesheet" href="css/field.css?v=history26">
 <style>
 #pageLinks{position:sticky;top:0;z-index:990;display:flex;justify-content:space-between;background:#f3f7fc;padding:4px 0;margin-bottom:6px;border-bottom:1px solid #d8e4f3}
 #pageLinks button{min-height:44px;padding:0 12px;border-radius:10px;background:white;border:1px solid #d7e4f5}
@@ -125,7 +125,7 @@
 
 <div class="card">
 <div class="line"><button id="coords" aria-pressed="true">พิกัด • เปิด</button><select aria-label="โครงการ" id="mapProject" onchange="loadMap()"></select></div>
-<div id="map"></div>
+<div id="map"></div><div id="mapNumbers" aria-label="รายชื่อเสาและพิกัด"></div>
 <details><summary>ตำแหน่งของฉันและคำอธิบายสี</summary>
 <p class="note">เทา ยังไม่ตรวจ · เขียว 0 · เหลือง 1–2 · ส้ม 3 · แดง 4–5<br>ใช้ระดับสูงสุดจากผลล่าสุดรายลูก รวมผลจำลอง</p>
 <button class="btn light" onclick="locateMeOnMap(true)">กลับไปตำแหน่งปัจจุบัน</button>
@@ -136,13 +136,13 @@
 <section id="history" class="page">
 <h2>ประวัติการตรวจสอบ</h2>
 <div class="card">
-<div class="line tabs"><button id="newest">ประวัติล่าสุด</button><button id="grouped">แยกตามโครงการ</button></div>
+<div id="historyControls"><div class="line tabs"><button id="newest">ประวัติล่าสุด</button><button id="grouped">แยกตามโครงการ</button></div>
 <div id="groupList" hidden></div>
 <details id="filters"><summary>ตัวกรองและส่งออกรายงาน</summary><label>กรองโครงการ</label><select id="historyProject" onchange="showHistory()"></select><label class="legacy-toggle"><input id="includeLegacyHistory" type="checkbox" onchange="showHistory()"> แสดงประวัติเก่าที่ไม่ระบุโครงการ</label>
 <label>กรองสถานะ</label><select id="historyStatus" onchange="showHistory()"><option value="all">ทุกสถานะ</option><option value="inspected">ตรวจแล้ว / รอยืนยัน</option><option value="followup">ต้องตรวจซ้ำ</option><option value="completed">ยืนยันผลแล้ว</option></select>
 <label for="historyInsulator">กรองลูกถ้วยที่ตรวจสอบ</label><select id="historyInsulator" onchange="showHistory()"><option value="all">ลูกถ้วยทุกลูก</option></select>
-</details><label for="search">ค้นหาประวัติ</label><input id="search" placeholder="รหัสเสา / รหัสลูกถ้วย / ผู้ตรวจ / Latitude, Longitude" oninput="showHistory()"><p class="note">ค้นหาได้ด้วยรหัสเสา รหัสลูกถ้วย ชื่อผู้ตรวจ หรือพิกัด เช่น 14.350000, 100.570000 (พิกัดคู่ค้นหาในระยะประมาณ 15 เมตร)</p>
-<button class="btn light" onclick="exportCSV()">📊 ส่งออก CSV จากตัวกรอง</button><p id="historySummary" class="note"></p>
+<p class="note">ค้นหาได้ด้วยรหัสเสา รหัสลูกถ้วย ชื่อผู้ตรวจ หรือพิกัด เช่น 14.350000, 100.570000 (พิกัดคู่ค้นหาในระยะประมาณ 15 เมตร)</p></details><label for="search">ค้นหาประวัติ</label><input id="search" placeholder="รหัสเสา / รหัสลูกถ้วย / ผู้ตรวจ / Latitude, Longitude" oninput="showHistory()">
+<button class="btn light" onclick="exportCSV()">📊 ส่งออก CSV จากตัวกรอง</button></div><p id="historySummary" class="note"></p>
 <div id="historyList">กำลังโหลดประวัติ</div>
 </div>
 <div class="card">
@@ -218,6 +218,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="js/core.js?v=23"></script><script src="js/firebase.js?v=23"></script>
-<script src="js/field.js?v=pins25"></script></body>
+<script src="js/core.js?v=history26"></script><script src="js/firebase.js?v=23"></script>
+<script src="js/field.js?v=history26"></script></body>
 </html>

@@ -43,7 +43,7 @@ $('resend').onclick=async()=>{try{await cloudAuth.currentUser.sendEmailVerificat
 $('verified').onclick=async()=>{try{await cloudAuth.currentUser.reload();if(cloudAuth.currentUser.emailVerified)location.reload();else feedback('ยังไม่ได้ยืนยัน กรุณาตรวจอีเมล')}catch(e){feedback(e)}};
 function moduleFile(name){
  return new Promise((resolve,reject)=>{
-  const s=document.createElement('script');s.src='js/'+name+'.js?v=project24';s.onload=resolve;
+  const s=document.createElement('script');s.src='js/'+name+'.js?v=history26';s.onload=resolve;
   s.onerror=()=>reject(new Error('โหลดส่วนประกอบไม่สำเร็จ กรุณารีเฟรช'));document.body.append(s);
  });
 }
@@ -111,10 +111,27 @@ function dashboard(list){
   b.append(chip);b.onclick=()=>V5.openPole(r.projectId,r.pole);$('recent').append(b);
  }
 }
+function hasPoleGPS(gps){
+ return !!gps&&[gps.lat,gps.lng].every(v=>v!=null&&String(v).trim()!=='')&&isValidCoordinate(+gps.lat,+gps.lng);
+}
+function coordinateText(gps){return Number(gps.lat).toFixed(5)+', '+Number(gps.lng).toFixed(5)}
+function renderCoordinateList(rows){
+ const root=$('mapNumbers');root.replaceChildren();
+ root.hidden=$('coords').getAttribute('aria-pressed')!=='true';
+ for(const row of rows){
+  const btn=document.createElement('button'),name=document.createElement('strong'),value=document.createElement('span');
+  btn.type='button';name.textContent=row.pole;
+  if($('mapProject').value==='all')name.textContent+=' · '+projectName(row.projectId);
+  value.textContent=hasPoleGPS(row.gps)?coordinateText(row.gps):'ยังไม่มีพิกัด';
+  btn.append(name,value);
+  btn.onclick=()=>V5.openPole(row.projectId||'legacy',row.pole);
+  root.append(btn);
+ }
+}
 function polePin(r){
  const d=r.damage==null?null:Number(r.damage),level=d==null?'–':Number(d);
  const tone=d==null?'gray':d===0?'green':d<=2?'yellow':d===3?'orange':'red';
- const coords=Number(r.gps.lat).toFixed(5)+', '+Number(r.gps.lng).toFixed(5);
+ const coords=coordinateText(r.gps);
  const html='<span class="pinArt"><span class="poleLabel">'+escapeHTML(r.pole)+'</span><span class="bolt"><b class="'+tone+'">'+level+'</b></span><span class="xy">'+coords+'</span></span>';
  return L.marker([+r.gps.lat,+r.gps.lng],{title:String(r.pole)+' · '+level,icon:L.divIcon({className:'pin',iconSize:[32,32],iconAnchor:[16,16],html})});
 }
@@ -123,7 +140,7 @@ let pinLeaders;
 function pinScale(){
  const el=$('map'),size=map.getSize();
  const xy=$('coords').getAttribute('aria-pressed')==='true';
- el.classList.toggle('noXY',!xy);
+ el.classList.toggle('noXY',!xy);$('mapNumbers').hidden=!xy;
  map.off('moveend resize',pinScale).on('moveend resize',pinScale);
  if(!size.x||!size.y)return;
  if(!pinLeaders)pinLeaders=L.layerGroup().addTo(map);
@@ -143,7 +160,7 @@ function pinScale(){
  for(const item of items){
   const {p,node,group}=item;
   const w=Math.max(54,group.querySelector('.poleLabel').offsetWidth+10,group.querySelector('.xy').offsetWidth+10);
-  const h=xy?88:72,top=50;
+  const h=xy?94:72,top=50;
   let best=null,score=Infinity;
   function tryAt(cx,cy){
    const x=clamp(cx-w/2,2,size.x-w-2),y=clamp(Math.round(cy-top),2,size.y-h-19);
@@ -179,8 +196,8 @@ function pinScale(){
  if(!list){
   list=document.createElement('div');list.id='visiblePoles';el.after(list);
  }
- list.replaceChildren();list.hidden=!overflow.length;
- if(overflow.length){
+ list.replaceChildren();list.hidden=xy||!overflow.length;
+ if(!xy&&overflow.length){
   list.textContent='หมุดอยู่ใกล้กัน · แตะรายการเพื่อดูรายละเอียด';
   for(const {marker,group} of items){
    const b=document.createElement('button');b.type='button';b.style.display='block';
@@ -191,7 +208,7 @@ function pinScale(){
 }
 $('coords').onclick=()=>{
  const on=$('coords').getAttribute('aria-pressed')!=='true';
- $('coords').setAttribute('aria-pressed',String(on));$('coords').textContent='พิกัด • '+(on?'เปิด':'ปิด');if(map)pinScale();
+ $('coords').setAttribute('aria-pressed',String(on));$('coords').textContent='พิกัด • '+(on?'เปิด':'ปิด');$('mapNumbers').hidden=!on;if(map)pinScale();
 };
 function step(i){
  document.querySelectorAll('#scan > .card').forEach((el,j)=>el.hidden=i!==j);

@@ -165,7 +165,7 @@ function go(id){
  if(id==="history")showHistory();if(id==="settings")showTrash();
  if(id==="home")refreshDashboard();
  if(id==="projectsPage")renderProjects();
- if(id==="mapPage")setTimeout(()=>{loadMap();locateMeOnMap(true);},200);
+ if(id==="mapPage")setTimeout(()=>{if($("mapPage").classList.contains("active")){loadMap();locateMeOnMap(!markers.length);}},200);
  updateCount();
 }
 
@@ -464,14 +464,73 @@ function showHistory(){
  root.innerHTML="";
 
  const list=reportRows();
- $('historySummary').textContent='พบ '+list.length+' รายการ';
-
- if(!list.length){
-  root.textContent="ยังไม่มีประวัติ";
-  return;
+ const groups=new Map();
+ for(const r of list){
+  const key=JSON.stringify([r.projectId||'legacy',String(r.pole).trim().toUpperCase()]);
+  if(!groups.has(key))groups.set(key,{first:r,units:new Map(),total:0});
+  const g=groups.get(key);
+  g.total=Math.max(g.total,Number(r.units)||0);
+  const id=r.insulatorId||null;
+  if(!g.units.has(id))g.units.set(id,[]);
+  g.units.get(id).push(r);
  }
-
- list.forEach(r=>{
+ const summary=$('historySummary'),controls=$('historyControls');
+ controls.hidden=false;root.classList.remove('drill');
+ summary.textContent='พบ '+groups.size+' เสา · '+list.length+' รายการตรวจ';
+ root.scrollTop=0;
+ if(!list.length){root.textContent='ไม่มีประวัติที่ตรงกับตัวกรอง';return}
+ function make(tag,text,cls){
+  const n=document.createElement(tag);n.textContent=text||'';if(cls)n.className=cls;return n;
+ }
+ function row(label,sub,level,action){
+  const b=make('button','','historyRow'),text=make('span','','historyText');
+  text.append(make('strong',label),make('small',sub));
+  const tone=level==null?'gray':level===0?'green':level<=2?'yellow':level===3?'orange':'red';
+  b.type='button';b.onclick=action;
+  b.append(text,make('span',level==null?'–':'ระดับ '+level,'historyLevel '+tone),make('span','›'));
+  return b;
+ }
+ function frame(label,back){
+  controls.hidden=true;summary.textContent='';root.replaceChildren();root.classList.add('drill');
+  const line=make('div','','line historyNav'),button=make('button','← ย้อนกลับ');
+  button.onclick=back;line.append(button,make('strong',label));root.append(line);
+  root.scrollTop=0;window.scrollTo(0,0);
+ }
+ function unitsOf(group){
+  const {first,units}=group;
+  frame(first.pole+' · '+projectName(first.projectId),()=>{
+   showHistory();root.scrollTop=scroll.list;window.scrollTo(0,scroll.page);
+  });
+  root.append(make('h3','ลูกถ้วยที่มีผลตรวจ'));
+  for(const [id,results] of [...units].sort(([a],[b])=>String(a).localeCompare(String(b),'th',{numeric:true}))){
+   const recent=results[0];
+   const b=row(id||'ไม่ระบุรหัสลูกถ้วย',dateText(recent.date)+' · '+results.length+' ครั้ง'+(recent.demo?' · DEMO':''),recent.damage,()=>{
+    const y=window.scrollY;
+    frame(id||first.pole,()=>{unitsOf(group);window.scrollTo(0,y)});
+    const select=make('select');select.setAttribute('aria-label','เลือกครั้งที่ตรวจ');
+    results.forEach((r,i)=>select.add(new Option((i===0?'ล่าสุด · ':'')+dateText(r.date),i)));
+    const pane=make('div');
+    function display(){pane.replaceChildren();renderInspection(pane,results[+select.value]);}
+    select.onchange=display;root.append(select,pane);display();
+   });
+   if(recent.image){
+    const img=make('img');img.alt='';img.src=recent.image;img.loading='lazy';img.onerror=()=>img.replaceWith(make('small','ไม่มีภาพ','noPhoto'));b.prepend(img);
+   }else b.prepend(make('small','ไม่มีภาพ','noPhoto'));
+   root.append(b);
+  }
+ }
+ const scroll={};
+ for(const group of groups.values()){
+  const {first,units,total}=group;
+  const levels=[...units.values()].map(rs=>rs[0].damage).filter(v=>v!=null&&Number.isFinite(+v));
+  const count=units.size-Number(units.has(null));
+  const label=count+(total?'/'+Math.max(count,total):'')+' ลูก'+(units.has(null)?' · มีรายการไม่ระบุรหัส':'');
+  root.append(row(first.pole,projectName(first.projectId)+' · '+label+(Array.from(units.values()).some(rs=>rs[0].demo)?' · DEMO':''),levels.length?Math.max(...levels):null,()=>{
+   scroll.list=root.scrollTop;scroll.page=window.scrollY;unitsOf(group);
+  }));
+ }
+}
+function renderInspection(root,r){
   const div=document.createElement("div");
   div.className="record";
 
@@ -488,7 +547,7 @@ function showHistory(){
    <p>ความเสียหาย: ${r.damage==null?"ยังไม่ตรวจ":escapeHTML(String(r.damage))+"/5"} ${r.demo?"(DEMO)":""}</p>
    <p>ความสกปรก: ${escapeHTML(String(r.dirt))}/3 ${r.demo?"(DEMO)":"(API)"}</p>
    <p>พื้นที่เสียหาย: ${escapeHTML(String(r.percent))}% ${r.demo?"(DEMO)":"(API)"}</p>
-   <p>พิกัด: ${r.gps?
+   <p>พิกัด: ${hasPoleGPS(r.gps)?
     Number(r.gps.lat).toFixed(6)+", "+Number(r.gps.lng).toFixed(6):
     "ไม่ได้บันทึก"}</p>
    <span class="status">${r.demo?"DEMO":"API"}</span>
@@ -498,7 +557,6 @@ function showHistory(){
   if(r.image){div.querySelector("img").src=r.image;}else{div.querySelector("img").style.display='none';}
   div.querySelector(".deleteButton").onclick=()=>deleteRecord(r.id);
   root.appendChild(div);
- });
 }
 
 async function deleteRecord(id){
@@ -609,7 +667,9 @@ function loadMap(){
  records.slice().sort((a,b)=>new Date(b.date)-new Date(a.date))
  .filter(r=>chosen==='all'||(r.projectId||'legacy')===chosen)
  .forEach(r=>{const k=(r.projectId||'legacy')+'::'+String(r.pole).toLowerCase();if(!latest.has(k))latest.set(k,r)});
- const points=(window.V5?window.V5.mapSummaries(chosen):[...latest.values()]).filter(r=>r.gps&&isValidCoordinate(Number(r.gps.lat),Number(r.gps.lng)));
+ const summaries=window.V5?window.V5.mapSummaries(chosen):[...latest.values()];
+ const points=summaries.filter(r=>hasPoleGPS(r.gps));
+ renderCoordinateList(summaries);
 
  points.forEach(r=>{
   const marker=polePin(r).addTo(map);
@@ -631,12 +691,13 @@ function loadMap(){
   markers.push(marker);
  });
 
+ map.invalidateSize({animate:false});
  if(points.length){
   map.fitBounds(
    L.latLngBounds(points.map(r=>
     [Number(r.gps.lat),Number(r.gps.lng)]
    )).pad(.25),
-   {maxZoom:15}
+   {maxZoom:17,padding:[55,54],animate:false}
   );
  }
 
