@@ -128,7 +128,7 @@
 
   function storedPoles() {
     try {
-      const value=JSON.parse(localStorage.getItem('INSULATOR_V5_POLES_V1')||'[]');
+      const value=JSON.parse(localStorage.getItem('INSULATOR_V5_POLES_V1'+accountSuffix)||'[]');
       return Array.isArray(value)?value:[];
     } catch (_) {return [];}
   }
@@ -254,8 +254,8 @@
         const summary=document.createElement('p');const s=summarize(item);
         summary.textContent='ตรวจแล้ว '+s.count+'/'+s.total+' ลูก · '+s.state;
         const button=document.createElement('button');button.className='btn';button.textContent='📋 ดูรายละเอียดเสานี้';
-        button.addEventListener('click',()=>V5.openPole(item.projectId,item.pole));
-        detail.append(title,summary,button);
+        button.addEventListener('click',()=>{byId('sheet').close();V5.openPole(item.projectId,item.pole)});
+        detail.append(title,summary,button);byId('sheet').showModal();
       }
       searchInput.blur();
     },350);

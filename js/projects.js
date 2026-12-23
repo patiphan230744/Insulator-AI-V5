@@ -1,4 +1,4 @@
-const PROJECTS_KEY='INSULATOR_SURVEY_PROJECTS_V1',ACTIVE_KEY='INSULATOR_SURVEY_ACTIVE_V1';
+const PROJECTS_KEY='INSULATOR_SURVEY_PROJECTS_V1'+accountSuffix,ACTIVE_KEY='INSULATOR_SURVEY_ACTIVE_V1'+accountSuffix;
 let projects=[],activeProjectId='';
 function isLegacyProjectLike(projectOrId){
  const p=typeof projectOrId==='string' ? (projects.find(x=>x.id===projectOrId)||{id:projectOrId}) : (projectOrId||{});
@@ -41,10 +41,11 @@ function chooseProject(id){
  try{storeProjects()}catch(e){activeProjectId=old;alert('เปลี่ยนโครงการไม่ได้');return}
  syncSelectors();renderProjects();refreshDashboard();
 }
-function removeProject(id){
+async function removeProject(id){
  if(isLegacyProjectLike(id)){alert('ไม่สามารถลบโครงการข้อมูลเดิม');return}
  if(records.some(r=>r.projectId===id)){alert('โครงการมีประวัติการตรวจอยู่ ไม่อนุญาตให้ลบเพื่อป้องกันข้อมูลสูญหาย');return}
- if(!confirm('ต้องการลบโครงการนี้หรือไม่?'))return;
+ if(!confirm('ย้ายโครงการไปถังขยะในเครื่อง 30 วัน?'))return;
+ try{await retain('project',projects.filter(p=>p.id===id))}catch{return alert('สำรองไม่ได้ จึงยกเลิกการลบ')};
  const before=projects.slice(),old=activeProjectId;
  projects=projects.filter(p=>p.id!==id);if(activeProjectId===id)activeProjectId=projects[0]?.id||'';
  try{storeProjects()}catch(e){projects=before;activeProjectId=old;alert('ลบไม่สำเร็จ');return}
@@ -78,7 +79,7 @@ function refreshDashboard(){
  const list=records.filter(r=>(r.projectId||'legacy')===activeProjectId);
  $('poleTotal').textContent=new Set(list.map(r=>String(r.pole).toLowerCase())).size;
  $('inspectionTotal').textContent=list.length;
- $('criticalTotal').textContent=list.filter(r=>Number(r.damage)>=4).length;
+ dashboard(list);
 }
 function filteredRecords(){
  const q=$('search').value.trim().toLowerCase(),p=$('historyProject').value,status=$('historyStatus').value;
@@ -102,7 +103,7 @@ function filteredRecords(){
    const a=Math.sin(dLat/2)**2+Math.cos(toRad(pairLat))*Math.cos(toRad(lat))*Math.sin(dLng/2)**2;
    return 6371000*2*Math.asin(Math.min(1,Math.sqrt(a)))<=15;
   }
-  return String(r.pole||'').toLowerCase().includes(q)||String(r.insulatorId||'').toLowerCase().includes(q)||String(r.inspector||'').toLowerCase().includes(q)||
+  return projectName(r.projectId).toLowerCase().includes(q)||String(r.pole||'').toLowerCase().includes(q)||String(r.insulatorId||'').toLowerCase().includes(q)||String(r.inspector||'').toLowerCase().includes(q)||
    (hasGPS&&(String(r.gps.lat).includes(q)||String(r.gps.lng).includes(q)||lat.toFixed(6).includes(q)||lng.toFixed(6).includes(q)));
  });
 }
@@ -111,11 +112,12 @@ function downloadText(text,filename,type){
  a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
 }
 function exportProjects(){downloadText(JSON.stringify(projects,null,2),'InsulatorAI_Projects.json','application/json')}
-function exportCSV(){
- const list=filteredRecords();if(!list.length){alert('ไม่มีข้อมูลตามตัวกรอง');return}
- const rows=[['โครงการ','การไฟฟ้า','รหัสเสา','รหัสลูกถ้วยที่ตรวจ','ผู้ตรวจ','วันที่','สถานะ','จำนวนลูกถ้วย','ความเสียหาย','ความสกปรก','พื้นที่เสียหาย %','Latitude','Longitude','หมายเหตุ']];
+function exportCSV(list=reportRows(),xlsx=false){
+ if(!list.length){alert('ไม่มีข้อมูลตามตัวกรอง');return}
+ const rows=[['โครงการ','การไฟฟ้า','รหัสเสา','รหัสลูกถ้วยที่ตรวจ','ผู้ตรวจ','วันที่','สถานะ','จำนวนลูกถ้วย','ความเสียหาย','ความสกปรก','พื้นที่เสียหาย %','Latitude','Longitude','แหล่งผลตรวจ','หมายเหตุ']];
  for(const r of list){const p=projects.find(p=>p.id===(r.projectId||'legacy'));
- rows.push([p?.name||'',p?.office||'',r.pole,r.insulatorId||'ไม่ระบุ (ข้อมูลเดิม)',r.inspector,r.date,statusName(r.status),r.units??'',r.damage,r.dirt,r.percent,r.gps?.lat??'',r.gps?.lng??'',r.remarks||''])}
+ rows.push([p?.name||'',p?.office||'',r.pole,r.insulatorId||'ไม่ระบุ (ข้อมูลเดิม)',r.inspector,r.date,statusName(r.status),r.units??'',r.damage,r.dirt,r.percent,r.gps?.lat??'',r.gps?.lng??'',(r.demo?"DEMO":"API"),r.remarks||''])}
+ if(xlsx)return workbook(rows);
  const csvCell=x=>'"'+String(x??'').replace(/^[=+@\-\t\r]/,"'$&").replace(/"/g,'""')+'"';
  downloadText('\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n'),'InsulatorAI_Survey.csv','text/csv;charset=utf-8');
 }

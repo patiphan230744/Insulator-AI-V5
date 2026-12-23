@@ -3,7 +3,7 @@
  */
 (function(){
  'use strict';
- const KEY='INSULATOR_V5_POLES_V1';
+ const KEY='INSULATOR_V5_POLES_V1'+accountSuffix;
  let poles=[];
  let selected=null;
  const el=id=>document.getElementById(id);
@@ -14,7 +14,7 @@
  const getRecords=(pid,pole)=>records.filter(r=>key(r.projectId||'legacy',r.pole)===key(pid,pole));
  const idAt=(pole,n)=>String(pole)+'-I'+String(n).padStart(2,'0');
  const status=d=>d==null?'ยังไม่ตรวจ':Number(d)>=4?'เสียหาย':Number(d)>=2?'เริ่มเสื่อม':'ปกติ';
- const statusColor=d=>d==null?'#71839b':Number(d)>=4?'#dc2626':Number(d)>=2?'#eab308':'#16a34a';
+ const statusColor=d=>d==null?"#71839b":+d>=4?"#dc2626":+d===3?"#ef8217":+d>=1?"#eab308":"#16a34a";
  function persist(){localStorage.setItem(KEY,JSON.stringify(poles));}
  function load(){try{let a=JSON.parse(localStorage.getItem(KEY)||'[]');poles=Array.isArray(a)?a:[]}catch(e){poles=[]}}
  function projectPoleList(pid){
@@ -145,7 +145,7 @@
  function startInspection(pid,pole,insulatorId){
   chooseProject(pid);el('pole').value=pole;onPoleInput();
   if(insulatorId)el('insulatorSelect').value=insulatorId;
-  go('scan');
+  go('scan');step(0);
  }
  // Clear only the unsaved inspection draft; never delete inspection records.
  function resetInspectionDraft(showNotice=false){
@@ -165,14 +165,14 @@
   const next=[...select.options].slice(current+1).find(o=>o.value);
   if(!next){alert('ลูกถ้วยบนเสานี้ครบแล้ว สามารถเลือกตรวจเสาต้นถัดไปได้');return;}
   resetInspectionDraft();select.value=next.value;
-  go('scan');
+  go('scan');step(0);
  }
  function nextPole(){
   resetInspectionDraft();
   el('pole').value='';el('units').value='';el('remarks').value='';
   el('workStatus').value='inspected';
   clearGPS();refreshExisting();updateInsulatorOptions();
-  go('scan');
+  go('scan');step(0);
   el('pole').focus();
  }
  function projectStats(pid){const list=projectPoleList(pid);const inspected=list.filter(p=>getRecords(pid,p.pole).length>0).length;return {total:list.length,inspected};}

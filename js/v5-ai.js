@@ -4,7 +4,7 @@
  */
 (function(){
  'use strict';
- const key='INSULATOR_V5_AI_CONFIG';
+ const key='INSULATOR_V5_AI_CONFIG'+accountSuffix;
  const $id=id=>document.getElementById(id);
  function current(){try{return JSON.parse(localStorage.getItem(key)||'{}')}catch(e){return {}}}
  function saveAISettings(){
@@ -13,6 +13,7 @@
   showMode(config);
  }
  function showMode(config=current()){
+  setMode(config);
   const demo=config.mode!=='api';
   message('aiModeBanner',demo?'DEMO: ผลจำลองเพื่อทดสอบหน้าจอเท่านั้น ไม่ใช่การตรวจจับจริง':'API: ส่งภาพไปวิเคราะห์ด้วยโมเดลจริงที่กำหนดไว้',demo?'warn':'info');
   message('aiSettingsStatus',demo?'กำลังใช้งาน DEMO — ไม่ส่งภาพให้เซิร์ฟเวอร์':config.endpoint?'โหมด API: '+config.endpoint:'กรุณากรอก URL เซิร์ฟเวอร์ HTTPS ก่อนวิเคราะห์',demo?'warn':'info');
@@ -23,7 +24,7 @@
   const cfg=current();if(cfg.mode!=='api'){oldAnalyze();return;}
   if(!originalImage){alert('กรุณาเลือกภาพก่อน');return;}
   if(!/^https:\/\//i.test(cfg.endpoint)){alert('กรุณาตั้งค่า URL แบบ HTTPS ที่หน้าตั้งค่า');return;}
-  const button=$id('analyzeBtn');button.disabled=true;
+  const button=$id('analyzeBtn');button.disabled=true;setMode(cfg,"busy");
   $id('result').style.display='none';
   message('aiModeBanner','กำลังส่งภาพไป YOLOv8 API...','info');
   try{
@@ -37,9 +38,9 @@
    if(!response.ok)throw Error('HTTP '+response.status+' จาก API');
    const data=await response.json();
    const d=validate(data);
-   await render(data,d);
+   await render(data,d);setMode(cfg,"ok");
    message('aiModeBanner','ผลจาก API: '+(data.model_version||'YOLOv8')+' — ควรให้ผู้ตรวจสอบยืนยันผลก่อนใช้งานจริง','good');
-  }catch(e){result=null;message('aiModeBanner','วิเคราะห์ไม่สำเร็จ: '+e.message+' (ไม่มีการสร้างผลจำลองทดแทน)','bad');}
+  }catch(e){setMode(cfg,"error");result=null;message('aiModeBanner','วิเคราะห์ไม่สำเร็จ: '+e.message+' (ไม่มีการสร้างผลจำลองทดแทน)','bad');}
   finally{button.disabled=false;}
  };
  function validate(data){

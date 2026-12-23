@@ -1,8 +1,8 @@
 "use strict";
 
-const DBNAME="InsulatorAIDatabaseV3";
+let DBNAME="InsulatorAIDatabaseV3";
 const STORE="inspections";
-const FALLBACK="INSULATOR_AI_V3_FALLBACK";
+let FALLBACK="INSULATOR_AI_V3_FALLBACK";
 
 let db=null;
 let storageMode="none";
@@ -162,7 +162,7 @@ function go(id){
   b.classList.toggle("active",b.dataset.page===id);
  });
  window.scrollTo(0,0);
- if(id==="history")showHistory();
+ if(id==="history")showHistory();if(id==="settings")showTrash();
  if(id==="home")refreshDashboard();
  if(id==="projectsPage")renderProjects();
  if(id==="mapPage")setTimeout(()=>{loadMap();locateMeOnMap(true);},200);
@@ -360,11 +360,11 @@ async function saveResult(){
   return;
  }
 
- if(!activeProjectId){alert("กรุณาเลือกโครงการ");return;}
+ if(!activeProjectId){step(0);alert("กรุณาเลือกโครงการ");return;}
  const pole=$("pole").value.trim();
  const inspector=$("inspector").value.trim();
 
- if(!pole||!inspector){
+ if(!pole||!inspector){step(0);
   alert("กรุณากรอกรหัสเสาและชื่อผู้ตรวจสอบ");
   return;
  }
@@ -386,7 +386,7 @@ async function saveResult(){
   }
  }
 
- if(!$("insulatorSelect").value){alert("กรุณาเลือกลูกถ้วยที่จะตรวจสอบก่อนบันทึก");return;}
+ if(!$("insulatorSelect").value){step(0);alert("กรุณาเลือกลูกถ้วยที่จะตรวจสอบก่อนบันทึก");return;}
  if(!gps){
   if(!confirm("ยังไม่มีพิกัด ต้องการบันทึกผลโดยไม่มี GPS หรือไม่?"))return;
  }
@@ -415,6 +415,7 @@ async function saveResult(){
  try{
   await writeRecord(record);
   window.V5.afterInspection(record);
+  notifyLocal((record.demo?"ผลจำลอง · ":"ผลตรวจ · ")+record.pole+" / "+record.insulatorId+" ระดับ "+record.damage);
   message("saveStatus","✅ บันทึกและตรวจสอบข้อมูลสำเร็จ","good");
   const actions=$("v5SavedActions");
   if(actions){
@@ -462,7 +463,7 @@ function showHistory(){
  }
  root.innerHTML="";
 
- const list=filteredRecords();
+ const list=reportRows();
  $('historySummary').textContent='พบ '+list.length+' รายการ';
 
  if(!list.length){
@@ -484,13 +485,13 @@ function showHistory(){
    <p>จำนวนลูกถ้วยทั้งหมดบนเสา: ${r.units==null?'ไม่ระบุ':Number(r.units)}</p>
    <p>หมายเหตุ: ${escapeHTML(r.remarks||'-')}</p>
    <p>ผู้ตรวจสอบ: ${escapeHTML(r.inspector)}</p>
-   <p>ความเสียหาย: ${r.damage==null?"ยังไม่ตรวจ":r.damage+"/5"} ${r.demo?"(DEMO)":""}</p>
-   <p>ความสกปรก: ${r.dirt}/3 ${r.demo?"(DEMO)":"(API)"}</p>
-   <p>พื้นที่เสียหาย: ${r.percent}% ${r.demo?"(DEMO)":"(API)"}</p>
+   <p>ความเสียหาย: ${r.damage==null?"ยังไม่ตรวจ":escapeHTML(String(r.damage))+"/5"} ${r.demo?"(DEMO)":""}</p>
+   <p>ความสกปรก: ${escapeHTML(String(r.dirt))}/3 ${r.demo?"(DEMO)":"(API)"}</p>
+   <p>พื้นที่เสียหาย: ${escapeHTML(String(r.percent))}% ${r.demo?"(DEMO)":"(API)"}</p>
    <p>พิกัด: ${r.gps?
     Number(r.gps.lat).toFixed(6)+", "+Number(r.gps.lng).toFixed(6):
     "ไม่ได้บันทึก"}</p>
-   <span class="status">AI DEMO</span>
+   <span class="status">${r.demo?"DEMO":"API"}</span>
    <button class="btn light deleteButton">ลบรายการนี้</button>
   `;
 
@@ -501,7 +502,8 @@ function showHistory(){
 }
 
 async function deleteRecord(id){
- if(!confirm("ต้องการลบรายการนี้ใช่หรือไม่?"))return;
+ if(!confirm("ย้ายรายการนี้ไปถังขยะในเครื่อง 30 วัน?"))return;
+ try{await retain('inspection',records.filter(r=>r.id===id))}catch{return alert('สำรองไม่ได้ จึงยกเลิกการลบ')}
 
  try{
   if(storageMode==="indexeddb"){
@@ -610,30 +612,19 @@ function loadMap(){
  const points=(window.V5?window.V5.mapSummaries(chosen):[...latest.values()]).filter(r=>r.gps&&isValidCoordinate(Number(r.gps.lat),Number(r.gps.lng)));
 
  points.forEach(r=>{
-  const color=r.damage==null?"#71839b":r.damage<=1?"#16a34a":
-   r.damage<=3?"#eab308":"#dc2626";
-
-  const marker=L.circleMarker(
-   [Number(r.gps.lat),Number(r.gps.lng)],
-   {
-    radius:10,color:"white",weight:3,
-    fillColor:color,fillOpacity:1
-   }
-  ).addTo(map);
-
-  marker.bindPopup(escapeHTML(r.pole)+" (สถานะจากผลตรวจล่าสุด)");
-
+  const marker=polePin(r).addTo(map);
   marker.on("click",()=>{
+   $("sheet").showModal();
    $("mapDetail").innerHTML=`
     <b>${escapeHTML(r.pole)}</b><p>โครงการ: ${escapeHTML(projectName(r.projectId))}</p><p>สถานะ: ${escapeHTML(statusName(r.status))}</p>
     <p>ผู้ตรวจสอบ: ${escapeHTML(r.inspector)}</p>
-    <p>ความเสียหาย: ${r.damage==null?"ยังไม่ตรวจ":r.damage+"/5"} ${r.demo?"(DEMO)":""}</p>
-    <p>ความสกปรก: ${r.dirt}/3 ${r.demo?"(DEMO)":"(API)"}</p>
+    <p>ความเสียหาย: ${r.damage==null?"ยังไม่ตรวจ":escapeHTML(String(r.damage))+"/5"} ${r.demo?"(DEMO)":""}</p>
+    <p>ความสกปรก: ${escapeHTML(String(r.dirt))}/3 ${r.demo?"(DEMO)":"(API)"}</p>
     <p>พิกัด: ${Number(r.gps.lat).toFixed(6)}, ${Number(r.gps.lng).toFixed(6)}</p>
     <p>แหล่งที่มาของพิกัด: ${r.gps.source==="device"?"GPS อุปกรณ์":"กรอกด้วยตนเอง"}</p>
     <button class="btn detailPole">📋 รายละเอียดเสา / ลูกถ้วย</button><button class="btn light navigateToPole">🧭 นำทางจากตำแหน่งปัจจุบันไปเสานี้</button>
    `;
-   $("mapDetail").querySelector(".detailPole").onclick=()=>window.V5?.openPole(r.projectId||"legacy",r.pole);
+   $("mapDetail").querySelector(".detailPole").onclick=()=>($("sheet").close(),window.V5?.openPole(r.projectId||"legacy",r.pole));
    $("mapDetail").querySelector(".navigateToPole").onclick=()=>navigateToPole(Number(r.gps.lat),Number(r.gps.lng));
   });
 
@@ -649,6 +640,7 @@ function loadMap(){
   );
  }
 
+ map.off("zoomend",pinScale).on("zoomend",pinScale);pinScale();
  setTimeout(()=>map.invalidateSize(),250);
 }
 
@@ -673,7 +665,8 @@ function exportData(){
 }
 
 async function clearAll(){
- if(!confirm("ลบประวัติทั้งหมดในเครื่องใช่หรือไม่?"))return;
+ if(!confirm("ย้ายประวัติทั้งหมดไปถังขยะในเครื่อง 30 วัน?"))return;
+ try{await retain('inspection',records)}catch{return alert('สำรองไม่ได้ จึงยกเลิกการลบ')}
  try{
   if(storageMode==="indexeddb"){
    await idbClear();
@@ -685,7 +678,7 @@ async function clearAll(){
    throw new Error("ไม่มีระบบจัดเก็บ");
   }
   updateCount();
-  alert("ลบประวัติแล้ว");
+  refreshDashboard();showTrash();alert("ย้ายไปถังขยะแล้ว");
  }catch(e){
   alert("ลบข้อมูลไม่สำเร็จ: "+e.message);
  }

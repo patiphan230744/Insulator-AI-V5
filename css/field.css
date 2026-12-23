@@ -1,0 +1,59 @@
+:root{--ink:#102b50;--blue:#125ccb;--muted:#516780}
+body{background:#f3f7fc;font:16px/1.5 system-ui,"Noto Sans Thai",sans-serif;color:var(--ink)}
+[hidden],.locked>header,.locked>main,.locked>nav,body:not(.locked) #gate,#access:not(.register) .signup,.register #forgot{display:none!important}
+button,input,select,textarea{font-family:inherit}button,a{color:#105ac0}button{background:none;border:none;font-weight:600;font-size:14px;min-height:40px}
+button:focus-visible,summary:focus-visible{outline:3px solid #76b3ff}
+#gate{min-height:100dvh;display:grid;place-items:center;padding:22px 16px;background:radial-gradient(ellipse at 20% 0%,#d4eaff,transparent 62%),linear-gradient(158deg,#eff7ff,#f8fafd 63%,#e9f3ff)}
+.entry{width:min(408px,100%);text-align:center}
+.identity,.line,.actions{display:flex;align-items:center;gap:9px}
+.line{justify-content:space-between}
+.identity{font-size:22px;font-weight:750;letter-spacing:-.6px;margin:0;white-space:nowrap}
+.entry .identity{justify-content:center;font-size:32px}
+.logo,.bolt{display:grid;place-items:center;background:linear-gradient(145deg,#1888fa,#103fac);width:1.6em;height:1.6em;border-radius:30%;box-shadow:0 4px 12px #1264ba25}
+.logo:before,.bolt:before{content:"";height:67%;width:48%;background:#fff;clip-path:polygon(68% 0,3% 56%,41% 56%,27% 100%,98% 39%,58% 39%)}
+.sub{margin:10px 0 24px;color:var(--muted)}
+.card,dialog,.stats div,.projectPick,#recent{border:1px solid #e0e9f4;background:white;border-radius:17px;box-shadow:0 4px 18px #13396008}
+#access{padding:22px;text-align:left;box-shadow:0 18px 45px #163f7810}
+#access h2{margin:0 0 16px}#access input{display:block;margin:5px 0 0;background:white}
+#access .line button{padding:0;font-size:14px}#switchAuth{display:block;margin:auto}
+#feedback,#verificationStatus{color:#963715;font-size:14px;overflow-wrap:anywhere}
+.btn{font-size:16px;padding:12px;box-shadow:none}
+.entry a,.note,.sub{font-size:14px}.note{color:var(--muted)}
+header{background:white;color:var(--ink);padding:10px 15px;border-bottom:1px solid #dfe9f4;box-shadow:none}
+header>.line{max-width:700px;margin:auto}
+#modeTag{margin-left:auto;font-size:12px;padding:4px 8px;border-radius:12px;background:#edf4fe;min-height:32px}
+#modeTag:before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#758ba3;margin-right:5px}
+#modeTag[data-state=ok]:before{background:#15a466}#modeTag[data-state=busy]:before{background:#f4b918}#modeTag[data-state=error]:before{background:#cf3149}
+#bell{width:39px;position:relative;background:center/24px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23183152' stroke-width='1.8'%3E%3Cpath d='M4 17h16l-2-4V9a6 6 0 0 0-12 0v4ZM10 20q2 3 4 0'/%3E%3C/svg%3E")}
+#bell:not([data-count=""]):after{content:attr(data-count);background:#d9294b;color:white;position:absolute;top:0;right:0;border-radius:30px;min-width:16px;font-size:11px}
+main{padding:12px 14px calc(84px + env(safe-area-inset-bottom))}
+h2{font-size:21px;margin:4px 0 10px}h3{font-size:17px}.line h3{margin:0}
+#period{width:auto;font-size:14px;margin:0 0 7px;padding:6px;min-height:38px}
+.projectPick{padding:13px 16px;width:100%;background:linear-gradient(110deg,#0c398a,#1269d4);color:white;font-size:15px;text-align:left}
+.projectPick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.projectPick strong{flex:none}.stats{grid-template-columns:1fr 1fr;margin:12px 0 0}
+.stats div{text-align:left;padding:10px 15px;font-size:14px;color:#475c74}
+.stats b{font-size:26px;line-height:1.2}.stats div:nth-child(3) b{color:#ad6000}#criticalTotal{color:#c32e44}
+#basis{margin:7px 0 0;font-size:12px}.actions .btn:first-child{flex:2}.actions .btn:last-child{flex:1}
+#recent{padding:12px;color:var(--muted);font-size:14px;text-align:center}#recent button{width:100%;text-align:left}
+nav button{font-size:12px;padding:9px 0;color:#536982}nav button span{height:24px}
+#steps,.tabs{gap:1px;background:#e3ecf9;padding:4px;border-radius:14px;margin:0 0 12px}
+#steps button,.tabs button{flex:1;padding:3px;border-radius:11px;color:#365779}
+.chosen{background:#fff;color:#0958c6!important;box-shadow:0 1px 6px #102f5415}
+#canvas{max-height:34dvh;object-fit:contain}summary{cursor:pointer;color:#164989;font-weight:600;padding:9px 0}
+#settings .card{padding:9px 16px;margin-bottom:9px}#aboutLink{padding:18px 0;text-align:center}
+#mapPage .card{padding:8px;margin-bottom:6px}
+.v5-smart-search label,.v5-smart-search .note,#v5SmartResults:empty{display:none}
+.v5-smart-search input{margin:0}#coords{flex:none}#mapProject{margin:0;min-width:0}
+#map{height:max(260px,calc(100dvh - 345px - env(safe-area-inset-bottom)));margin-top:7px}
+.pin{text-align:center;font:700 12px system-ui;color:#10223d;white-space:nowrap}
+.poleLabel,.xy{position:absolute;left:50%;transform:translateX(-50%);top:-30px;text-shadow:0 0 3px white,1px 1px white,-1px -1px white;background:#ffffffcf;border-radius:5px;padding:0 3px}
+.xy{font-size:11px;top:34px}.noXY .xy,.far .xy,.far .poleLabel,.dense .xy,.dense .poleLabel{display:none}
+.bolt{position:relative;border-radius:50%;background:#132440;border:2px solid #f2b22c;width:32px;height:32px}
+.bolt:before{background:#ffd355}.bolt b{position:absolute;right:-8px;top:-11px;border-radius:50%;border:2px solid white;width:22px;height:22px;line-height:18px;color:white}
+.gray{background:#57677c}.green{background:#087941}.yellow{background:#ffdc47;color:#222!important}.orange{background:#ff942b;color:#321600!important}.red{background:#c92140}
+dialog{width:min(450px,94%);max-height:80dvh;color:var(--ink);overflow-wrap:anywhere}dialog::backdrop{background:#0d254965}
+#historyList{overflow:auto;max-height:52dvh}#history input[type=checkbox]{width:auto;min-height:0}#groupList button{display:block}
+@media(max-width:365px){.identity{font-size:18px}header{padding:8px}#modeTag{font-size:11px}.stats div{padding:10px}#access{padding:15px}}
+@media(max-height:735px){.stats div{padding:6px 12px}.stats b{font-size:22px}#recent{padding:5px}#recent button:nth-child(2){display:none}.sub{margin:4px 0 12px}.entry .identity{font-size:25px}#access{padding:14px}#access label{margin-top:6px}}
+@media print{body>*:not(#printout){display:none!important}#printout{display:block!important}#printout article{break-inside:avoid;border-bottom:1px solid #ddd}#printout img{max-height:230px;max-width:100%}}
