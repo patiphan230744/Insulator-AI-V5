@@ -68,7 +68,11 @@ function renderProjects(){
   const progress=stats.total?Math.round(stats.inspected/stats.total*100):0;
   div.innerHTML='<b>'+escapeHTML(p.name)+'</b> '+(p.id===activeProjectId?'<span class="chip">ใช้งานอยู่</span>':'')+'<p class="note">'+escapeHTML(p.office)+' · '+stats.total+' เสา · '+escapeHTML(p.prefix||'P-')+'</p><div class="project-progress"><div style="width:'+progress+'%"></div></div><p class="note">ตรวจแล้ว '+stats.inspected+'/'+stats.total+' เสา ('+progress+'%)</p><p class="note">'+escapeHTML(p.description||'')+'</p><button class="select">เลือกใช้งาน</button><button class="remove">ลบโครงการ</button>';
   const selectButton=div.querySelector('.select');
-  if(p.id===activeProjectId)selectButton.textContent='เริ่มสำรวจ';
+  const survey=document.createElement('button');
+  survey.type='button';survey.className='survey';survey.textContent='สำรวจ';
+  survey.onclick=()=>openProjectSurvey(p.id);
+  selectButton.before(survey);
+  selectButton.hidden=p.id===activeProjectId;
   selectButton.onclick=()=>openProjectSurvey(p.id);
   div.querySelector('.remove').onclick=()=>removeProject(p.id);
   root.append(div);

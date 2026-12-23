@@ -43,7 +43,7 @@ $('resend').onclick=async()=>{try{await cloudAuth.currentUser.sendEmailVerificat
 $('verified').onclick=async()=>{try{await cloudAuth.currentUser.reload();if(cloudAuth.currentUser.emailVerified)location.reload();else feedback('ยังไม่ได้ยืนยัน กรุณาตรวจอีเมล')}catch(e){feedback(e)}};
 function moduleFile(name){
  return new Promise((resolve,reject)=>{
-  const s=document.createElement('script');s.src='js/'+name+'.js?v=23';s.onload=resolve;
+  const s=document.createElement('script');s.src='js/'+name+'.js?v=project24';s.onload=resolve;
   s.onerror=()=>reject(new Error('โหลดส่วนประกอบไม่สำเร็จ กรุณารีเฟรช'));document.body.append(s);
  });
 }
@@ -147,7 +147,31 @@ function step(i){
  if(i===3)$('aiModeBanner').before($('canvas'));
  window.scrollTo(0,0);
 }
+function setupSurveyNavigation(){
+ const trail=[],links=$('pageLinks'),navigate=window.go;
+ function show(id){
+  links.hidden=!['projectsPage','scan','poleDetail'].includes(id);
+  navigate(id);
+ }
+ window.go=function(id){
+  const current=document.querySelector('.page.active')?.id;
+  if(id==='home')trail.length=0;
+  else if(current&&current!==id){
+   trail.push({id:current,y:window.scrollY,stage:[...$('steps').children].findIndex(el=>el.classList.contains('chosen'))});
+   if(trail.length>40)trail.shift();
+  }
+  show(id);
+ };
+ $('pageBack').onclick=()=>{
+  const last=trail.pop();
+  if(!last||last.id==='home'){window.go('home');return}
+  show(last.id);
+  if(last.id==='scan')step(Math.max(last.stage,0));
+  window.scrollTo(0,last.y);
+ };
+}
 function setupViews(){
+ setupSurveyNavigation();
  const paths=['M3 10L12 3L21 10V21H15V14H9V21H3Z','M2 7H7L9 4H15L17 7H22V21H2ZM16 14A4 4 0 1 1 8 14A4 4 0 1 1 16 14','M2 5L9 2L15 5L22 2V19L15 22L9 19L2 22ZM9 2V19M15 5V22','M3 4V10H9M3 10A9 9 0 1 1 4 17M12 7V12L16 14','M12 2L21 7V17L12 22L3 17V7ZM16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12'];
  document.querySelectorAll('nav span').forEach((s,i)=>s.innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="'+paths[i]+'"/></svg>');
  document.querySelectorAll('#scan > .card').forEach((card,i)=>{

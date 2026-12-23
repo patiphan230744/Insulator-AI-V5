@@ -12,7 +12,15 @@
 <link rel="stylesheet" href="css/v5.css">
 <link rel="stylesheet" href="css/v5-enhancements.css?v=20261117">
 <link rel="stylesheet" href="css/field.css?v=23">
-</head>
+<style>
+#pageLinks{position:sticky;top:0;z-index:990;display:flex;justify-content:space-between;background:#f3f7fc;padding:4px 0;margin-bottom:6px;border-bottom:1px solid #d8e4f3}
+#pageLinks button{min-height:44px;padding:0 12px;border-radius:10px;background:white;border:1px solid #d7e4f5}
+.project button{min-height:44px;margin:3px 6px 3px 0;padding:8px 10px}
+.project .survey{background:#125ccb;color:white;min-width:76px}
+.project .remove{background:transparent;color:#a4293d;margin-right:0}
+@media(max-width:390px){.project button{font-size:13px;padding:8px 6px;margin-right:3px}.project .survey{min-width:60px}}
+#poleDetail .pole-photo{scroll-margin-top:94px!important}
+</style></head>
 <body class="locked">
 <section id="gate">
 <div class="entry">
@@ -41,6 +49,7 @@
 <button id="bell" aria-label="การแจ้งเตือน" onclick="openInbox()"></button></div></header>
 <dialog id="inbox"><div class="line"><b>การแจ้งเตือนในเครื่อง</b><button onclick="this.closest('dialog').close()">ปิด</button></div><div id="events"></div><button class="btn light" id="readAll">อ่านทั้งหมด</button><button id="eraseEvents">ล้างการแจ้งเตือน</button></dialog>
 <main>
+<div id="pageLinks" hidden><button type="button" id="pageBack">← ย้อนกลับ</button><button type="button" onclick="go('home')">กลับหน้าหลัก</button></div>
 <section id="home" class="page active">
 <div class="line"><h2>ภาพรวมงานสำรวจ</h2><select id="period" aria-label="ช่วงเวลา" onchange="refreshDashboard()"><option value="all">ทั้งหมด</option><option value="today">วันนี้</option><option value="month">เดือนนี้</option></select></div>
 <button class="line projectPick" onclick="go('projectsPage')"><span id="activeProjectLabel"></span><strong>จัดการ ›</strong></button>
@@ -206,5 +215,5 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="js/core.js?v=23"></script><script src="js/firebase.js?v=23"></script>
-<script src="js/field.js?v=23"></script></body>
+<script src="js/field.js?v=project24"></script></body>
 </html>
