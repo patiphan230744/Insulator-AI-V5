@@ -33,7 +33,15 @@ function createProject(){
  projects.push(p);activeProjectId=p.id;
  try{storeProjects()}catch(e){projects.pop();activeProjectId=oldActive;alert('บันทึกโครงการไม่ได้: '+e.message);return}
  $('pName').value='';$('pDesc').value='';
- syncSelectors();renderProjects();refreshDashboard();alert('สร้างโครงการและเลือกใช้งานสำเร็จ');
+ $('pole').value='';$('units').value='';clearGPS();
+ syncSelectors();renderProjects();refreshDashboard();
+ openProjectSurvey(p.id);
+}
+function openProjectSurvey(id){
+ if(activeProjectId!==id)chooseProject(id);
+ if(activeProjectId!==id)return;
+ go('scan');
+ step(0);
 }
 function chooseProject(id){
  if(isLegacyProjectLike(id)||!projects.some(p=>p.id===id))return;
@@ -59,7 +67,9 @@ function renderProjects(){
   const stats=window.V5?.projectStats(p.id)||{total:count,inspected:count};
   const progress=stats.total?Math.round(stats.inspected/stats.total*100):0;
   div.innerHTML='<b>'+escapeHTML(p.name)+'</b> '+(p.id===activeProjectId?'<span class="chip">ใช้งานอยู่</span>':'')+'<p class="note">'+escapeHTML(p.office)+' · '+stats.total+' เสา · '+escapeHTML(p.prefix||'P-')+'</p><div class="project-progress"><div style="width:'+progress+'%"></div></div><p class="note">ตรวจแล้ว '+stats.inspected+'/'+stats.total+' เสา ('+progress+'%)</p><p class="note">'+escapeHTML(p.description||'')+'</p><button class="select">เลือกใช้งาน</button><button class="remove">ลบโครงการ</button>';
-  div.querySelector('.select').onclick=()=>chooseProject(p.id);
+  const selectButton=div.querySelector('.select');
+  if(p.id===activeProjectId)selectButton.textContent='เริ่มสำรวจ';
+  selectButton.onclick=()=>openProjectSurvey(p.id);
   div.querySelector('.remove').onclick=()=>removeProject(p.id);
   root.append(div);
  }
@@ -121,5 +131,3 @@ function exportCSV(list=reportRows(),xlsx=false){
  const csvCell=x=>'"'+String(x??'').replace(/^[=+@\-\t\r]/,"'$&").replace(/"/g,'""')+'"';
  downloadText('\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n'),'InsulatorAI_Survey.csv','text/csv;charset=utf-8');
 }
-
-
