@@ -20,6 +20,10 @@
 .project .remove{background:transparent;color:#a4293d;margin-right:0}
 @media(max-width:390px){.project button{font-size:13px;padding:8px 6px;margin-right:3px}.project .survey{min-width:60px}}
 #poleDetail .pole-photo{scroll-margin-top:94px!important}
+.leaflet-marker-icon.pin.leaflet-interactive{pointer-events:none}
+.pinArt{pointer-events:auto;display:block;position:relative;width:32px;height:32px}
+.pin .poleLabel,.pin .xy{background:#fffffff5;line-height:16px;box-shadow:0 1px 4px #122e5026}
+#visiblePoles{max-height:180px;overflow:auto;font-size:13px;padding:8px}
 </style></head>
 <body class="locked">
 <section id="gate">
@@ -215,5 +219,5 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="js/core.js?v=23"></script><script src="js/firebase.js?v=23"></script>
-<script src="js/field.js?v=project24"></script></body>
+<script src="js/field.js?v=pins25"></script></body>
 </html>

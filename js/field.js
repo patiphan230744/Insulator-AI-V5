@@ -115,26 +115,79 @@ function polePin(r){
  const d=r.damage==null?null:Number(r.damage),level=d==null?'–':Number(d);
  const tone=d==null?'gray':d===0?'green':d<=2?'yellow':d===3?'orange':'red';
  const coords=Number(r.gps.lat).toFixed(5)+', '+Number(r.gps.lng).toFixed(5);
- const html='<span class="poleLabel">'+escapeHTML(r.pole)+'</span><span class="bolt"><b class="'+tone+'">'+level+'</b></span><span class="xy">'+coords+'</span>';
+ const html='<span class="pinArt"><span class="poleLabel">'+escapeHTML(r.pole)+'</span><span class="bolt"><b class="'+tone+'">'+level+'</b></span><span class="xy">'+coords+'</span></span>';
  return L.marker([+r.gps.lat,+r.gps.lng],{title:String(r.pole)+' · '+level,icon:L.divIcon({className:'pin',iconSize:[32,32],iconAnchor:[16,16],html})});
 }
+// Offset only the artwork. Leaflet keeps the actual coordinates for navigation.
+let pinLeaders;
 function pinScale(){
- const el=$('map');el.classList.toggle('far',map.getZoom()<14);
- el.classList.toggle('noXY',$('coords').getAttribute('aria-pressed')==='false');
- const bins=new Map(),positions=markers.map(m=>map.latLngToLayerPoint(m.getLatLng()));
- positions.forEach((p,i)=>{
-  const x=Math.floor(p.x/152),y=Math.floor(p.y/88),node=markers[i].getElement();if(!node)return;
-  node.classList.remove('dense');
-  for(let a=x-1;a<=x+1;a++)for(let b=y-1;b<=y+1;b++){
-   for(const j of bins.get(a+','+b)||[]){
-    const q=positions[j];
-    if(Math.abs(p.x-q.x)<152&&Math.abs(p.y-q.y)<88){
-     node.classList.add('dense');markers[j].getElement()?.classList.add('dense');
-    }
+ const el=$('map'),size=map.getSize();
+ const xy=$('coords').getAttribute('aria-pressed')==='true';
+ el.classList.toggle('noXY',!xy);
+ map.off('moveend resize',pinScale).on('moveend resize',pinScale);
+ if(!size.x||!size.y)return;
+ if(!pinLeaders)pinLeaders=L.layerGroup().addTo(map);
+ pinLeaders.clearLayers();
+ const items=[];
+ for(const marker of markers){
+  const node=marker.getElement();if(!node)continue;
+  const p=map.latLngToContainerPoint(marker.getLatLng());
+  const group=node.querySelector('.pinArt');
+  group.style.transform='';
+  if(p.x>=0&&p.x<=size.x&&p.y>=0&&p.y<=size.y)items.push({marker,node,p,group});
+ }
+ const placed=[{x:0,y:0,w:50,h:84}];
+ const overflow=[];
+ const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+ const hits=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+ for(const item of items){
+  const {p,node,group}=item;
+  const w=Math.max(54,group.querySelector('.poleLabel').offsetWidth+10,group.querySelector('.xy').offsetWidth+10);
+  const h=xy?88:72,top=50;
+  let best=null,score=Infinity;
+  function tryAt(cx,cy){
+   const x=clamp(cx-w/2,2,size.x-w-2),y=clamp(Math.round(cy-top),2,size.y-h-19);
+   const dx=Math.round(x+w/2-p.x),dy=y+top-p.y,d=dx*dx+dy*dy;
+   if(d>=score)return;
+   const rect={x,y,w,h};
+   if(placed.some(other=>hits(rect,other)))return;
+   best={dx,dy,rect};score=d;
+  }
+  tryAt(p.x,p.y);
+  if(score>0){
+   for(const box of placed){
+    tryAt(p.x,box.y-h+top);tryAt(p.x,box.y+box.h+top);
+    tryAt(box.x-w/2,p.y);tryAt(box.x+box.w+w/2,p.y);
    }
   }
-  const k=x+','+y;if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i);
- });
+  if(!best){
+   for(let y=2;y+h<=size.y-19;y+=h)for(let x=2;x+w<=size.x-2;x+=w)tryAt(x+w/2,y+top);
+  }
+  if(!best){overflow.push(item);continue}
+  const {dx,dy,rect}=best;placed.push(rect);
+  group.style.transform='translate('+dx+'px,'+dy+'px)';
+  const length=Math.hypot(dx,dy);
+  if(length>16){
+   const start=item.marker.getLatLng(),end=map.containerPointToLatLng([p.x+dx,p.y+dy]);
+   const opts={interactive:false,color:'#22589e',weight:2};
+   L.polyline([start,end],opts).addTo(pinLeaders);
+   L.circleMarker(start,{...opts,color:'white',fillColor:'#22589e',fillOpacity:1,radius:4}).addTo(pinLeaders);
+  }
+ }
+ // If there is physically no space left, keep every pin and provide a readable list.
+ let list=$('visiblePoles');
+ if(!list){
+  list=document.createElement('div');list.id='visiblePoles';el.after(list);
+ }
+ list.replaceChildren();list.hidden=!overflow.length;
+ if(overflow.length){
+  list.textContent='หมุดอยู่ใกล้กัน · แตะรายการเพื่อดูรายละเอียด';
+  for(const {marker,group} of items){
+   const b=document.createElement('button');b.type='button';b.style.display='block';
+   b.textContent=group.querySelector('.poleLabel').textContent+(xy?' · '+group.querySelector('.xy').textContent:'');
+   b.onclick=()=>marker.fire('click');list.append(b);
+  }
+ }
 }
 $('coords').onclick=()=>{
  const on=$('coords').getAttribute('aria-pressed')!=='true';
