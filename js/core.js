@@ -145,6 +145,7 @@ async function writeRecord(record){
 
 function updateCount(){
  $("count").textContent=records.length;
+ document.dispatchEvent(new Event('surveycountschange'));
  const names={
   indexeddb:"IndexedDB — จัดเก็บภาพและประวัติ",
   localstorage:"localStorage — พื้นที่จำกัด",

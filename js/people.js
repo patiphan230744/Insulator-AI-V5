@@ -126,11 +126,29 @@ const People=(()=>{
   el('inspector').readOnly=true;el('inspector').value=me.name;
   el('inspector').placeholder='แตะเพื่อตั้งชื่อในโปรไฟล์';
  }
+ // records is the signed-in account's private store. Older rows predate inspectorUid.
+ // Count these locally without assigning an inspector or changing sharing eligibility.
+ function updateStats(){
+  if(!current())return;
+  const sites=new Set(),poles=new Set();
+  let total=0,damaged=0,demos=0;
+  for(const r of records){
+   if((r.inspectorUid&&r.inspectorUid!==user.uid)||!visibleRecord(r))continue;
+   const project=r.projectId||'legacy',pole=String(r.pole??'').trim().toLowerCase();
+   if(project!=='legacy')sites.add(project);
+   if(pole)poles.add(JSON.stringify([project,pole]));
+   total++;
+   if(r.damage>0)damaged++;
+   if(r.demo||r.modelVersion==='DEMO')demos++;
+  }
+  const counts=el('myCounts');
+  counts.textContent=sites.size+' โครงการ · '+poles.size+' เสา · ตรวจ '+total+' ครั้ง · พบความเสียหาย '+damaged+' ครั้ง';
+  if(demos)counts.append(node('div','รวมผลจำลอง '+demos+' ครั้ง'));
+ }
  function open(){
   draft={...me};
-  const own=records.filter(r=>r.inspectorUid===user.uid&&visibleRecord(r));
   el('accountName').textContent=me.name||'ตั้งชื่อผู้ตรวจสอบ';
-  el('myCounts').textContent=new Set(own.map(r=>r.projectId)).size+' โครงการ · '+new Set(own.map(r=>r.projectId+'/'+r.pole)).size+' เสา · '+own.length+' ครั้ง · พบความเสียหาย '+own.filter(r=>r.damage>0).length+' ครั้ง';
+  updateStats();
   el('myAccount').textContent=user.email+' · '+(user.emailVerified?'ยืนยันแล้ว':'ยังไม่ยืนยัน');
   for(const [id,v] of Object.entries({myName:me.name,myRole:me.role,myOffice:me.office,staffCode:me.staff,myPhone:me.phone}))el(id).value=v||'';
   photo=me.avatar;el('avatarPreview').replaceChildren(avatar(me));el('avatarFile').value='';
@@ -141,6 +159,7 @@ const People=(()=>{
   me={name:u.displayName||'',role:'',office:'',avatar:'',staff:'',phone:''};
   try{readLocal();shared=new Set(JSON.parse(localStorage.getItem(key+':verifiedShares')||'[]'))}catch{}
   apply();startProfile();
+  document.addEventListener('surveycountschange',()=>{if(el('profileDialog').open)updateStats()});
   // Recover the owner's sharing state on a different browser without importing other accounts' private data.
   syncOwner().catch(()=>{});
   el('profileOpen').onclick=el('inspector').onclick=open;
