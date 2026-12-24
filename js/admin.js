@@ -34,17 +34,38 @@
  #adminPanel input,#adminPanel textarea,#adminPanel select{width:100%;box-sizing:border-box;font-size:16px}
  #adminPanel [hidden]{display:none!important}
  `);document.head.append(style);
+ const notice=make('div','','note');notice.hidden=true;menu.after(notice);
  let session=0,view=0,owner;
+ // Only after the server-only admin check. The transaction must also pass
+ // Firestore's admin-only staffApprovals write rule. Never use a selected UID.
+ async function ensureStaff(user,ticket){
+  const current=()=>ticket===session&&owner===user&&cloudAuth.currentUser===user;
+  if(!current())return;
+  const ref=db.collection('staffApprovals').doc(user.uid);
+  try{
+   await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    if(!current())throw Error('session');
+    if(snap.data()?.active!==true)tx.set(ref,{active:true},{merge:true});
+   });
+   if(current())notice.hidden=true;
+  }catch(e){
+   if(!current())return;
+   notice.replaceChildren(make('small','เปิดสิทธิ์โครงการร่วมไม่สำเร็จ · '+errorText(e)),
+    button('ลองอีกครั้ง',()=>ensureStaff(user,ticket),'light'));
+   notice.hidden=false;
+  }
+ }
  const valid=t=>panel.open&&t===view&&owner&&owner===cloudAuth.currentUser;
  const clear=()=>{view++;body.replaceChildren();panel.scrollTop=0};
  panel.addEventListener('close',clear);
  async function check(user){
   const ticket=++session;
-  owner=null;menu.hidden=true;if(panel.open)panel.close();clear();
+  owner=null;menu.hidden=true;notice.hidden=true;if(panel.open)panel.close();clear();
   if(!user?.emailVerified)return;
   try{
    await db.collection('staffApprovals').limit(1).get(server);
-   if(ticket===session&&cloudAuth.currentUser===user){owner=user;menu.hidden=false}
+   if(ticket===session&&cloudAuth.currentUser===user){owner=user;menu.hidden=false;await ensureStaff(user,ticket)}
   }catch{/* Denied or offline: keep closed. */}
  }
  cloudAuth.onIdTokenChanged(check);
@@ -194,6 +215,10 @@
   try{
    const s=await staff.get(server);if(!valid(t))return;
    const active=s.data()?.active===true;
+   if(id===owner.uid){
+    roles.textContent=active?'แอดมิน · เปิดสิทธิ์เจ้าหน้าที่อัตโนมัติแล้ว':'แอดมิน · รอเปิดสิทธิ์เจ้าหน้าที่อัตโนมัติ';
+    return;
+   }
    const label=active?'ถอนสิทธิ์เจ้าหน้าที่':'อนุมัติเจ้าหน้าที่';
    const b=button(label,async()=>{
     if(!valid(t)||!confirm(label+' ให้ '+name+'\nUID '+id+' ?'))return;
