@@ -61,11 +61,13 @@
 <label>ตำแหน่ง<input maxlength="80" id="myRole"></label>
 <label>หน่วยงาน<input maxlength="100" id="myOffice"></label>
 <p class="note">ผู้ใช้ที่ยืนยันอีเมลทุกคนจะเห็นรูป ชื่อ ตำแหน่ง และหน่วยงานเมื่อคุณแชร์ผลตรวจ</p>
-<details><summary>ข้อมูลส่วนตัว · เก็บในเครื่องนี้</summary>
+<label>รหัสประจำตัวพนักงาน<input type="text" maxlength="40" id="staffCode" autocomplete="off" placeholder="เช่น 001234"></label>
+<p class="note">รหัสพนักงาน เบอร์โทร และอีเมลเห็นได้เฉพาะเจ้าของบัญชี</p>
+<details><summary>เบอร์โทรศัพท์และอีเมล</summary>
 <p id="myAccount" class="note"></p>
-<label>รหัสพนักงาน<input maxlength="40" id="staffCode"></label>
 <label>เบอร์โทรศัพท์<input type="tel" maxlength="30" id="myPhone"></label>
 </details>
+<div class="line"><span id="profileSync" class="note" role="status"></span><button type="button" id="profileRetry">ซิงก์อีกครั้ง</button></div>
 <div role="status" id="profileMessage" class="note"></div>
 <button class="btn">บันทึกโปรไฟล์</button>
 </form></dialog>
@@ -211,7 +213,7 @@
 <div id="cloudVerify" class="msg info" style="display:none" aria-live="polite"></div>
 <button class="btn" onclick="cloudDownload()">ซิงก์อีกครั้ง</button>
 <button class="btn light" onclick="cloudSignOut()">ออกจากระบบ</button>
-<p class="note">เมื่อเข้าสู่ระบบ แอปจะรับและสำรองโครงการ เสา และผลตรวจรวมภาพที่บันทึกไว้ในบัญชีส่วนตัว เมื่อออฟไลน์ ข้อมูลจะรอส่งจากเครื่องนี้เมื่อเปิดเว็บและมีอินเทอร์เน็ต การซิงก์ไม่แชร์ผลให้บัญชีอื่น</p>
+<p class="note">เมื่อเข้าสู่ระบบ แอปจะซิงก์โปรไฟล์ส่วนตัว โครงการ เสา และผลตรวจรวมภาพที่บันทึกไว้ในบัญชีส่วนตัว เมื่อออฟไลน์ ข้อมูลจะรอส่งจากเครื่องนี้เมื่อเปิดเว็บและมีอินเทอร์เน็ต การซิงก์ไม่แชร์ผลให้บัญชีอื่น</p>
 <p class="note">ผลตรวจเก่าที่ไม่มีภาพใน Cloud ให้เปิดเว็บในเบราว์เซอร์เดิมที่มีรูปเพื่อเติมภาพ การย้ายไปถังขยะมีผลในเครื่องนี้ สำเนาเดิมบน Cloud ยังอยู่</p>
 </div>
 </div>
@@ -236,5 +238,5 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="js/core.js?v=cloud38"></script><script src="js/firebase.js?v=cloud38"></script><script src="js/private-sync.js?v=cloud38"></script>
-<script src="js/people.js?v=verified37"></script><script src="js/field.js?v=cloud38"></script></body>
+<script src="js/people.js?v=profile39"></script><script src="js/field.js?v=cloud38"></script></body>
 </html>

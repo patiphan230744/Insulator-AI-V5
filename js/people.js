@@ -29,12 +29,105 @@ const People=(()=>{
   const data=canvas.toDataURL('image/jpeg',0.74);
   if(data.length>450000)throw Error('photo');return data;
  }
+ // Owner-only data on users/{uid}. Public shares use the separate whitelist above.
+ const fields={name:'myName',office:'myOffice',role:'myRole',staff:'staffCode',phone:'myPhone',avatar:null};
+ const names=Object.keys(fields);
+ let stamps={},draft={},stopProfile,retry,sessionId=0,sending=false,queued=false;
+ const current=()=>user?.emailVerified&&cloudAuth.currentUser?.uid===user.uid&&accountSuffix===':'+user.uid;
+ const status=text=>{el('profileSync').textContent=text;el('profileOpen').title=text};
+ const cache=(values,times)=>localStorage.setItem(key,JSON.stringify({...values,_updated:times}));
+ function readLocal(){
+  const old=JSON.parse(localStorage.getItem(key)||'{}')||{};
+  for(const field of names){
+   if(typeof old[field]!=='string')continue;
+   const time=old._updated?.[field];
+   // Previously saved profiles had no edit time. Only fill gaps from those devices.
+   if((Number.isSafeInteger(time)&&time>=0)||(!old._updated&&old[field].trim())){
+    stamps[field]=time??0;me[field]=old[field];
+   }
+  }
+ }
+ function merge(remote){
+  const values={...me},times={...stamps},patch={};
+  for(const field of names){
+   const entry=remote?.[field],local=times[field];
+   if(typeof entry?.value==='string'&&Number.isSafeInteger(entry.at)&&entry.at>=0&&(local===undefined||entry.at>=local)){
+    values[field]=entry.value;times[field]=entry.at;
+   }else if(local!==undefined)patch[field]={value:me[field],at:local};
+  }
+  return {values,times,patch};
+ }
+ function applyRemote(remote){
+  const {values,times,patch}=merge(remote);
+  if(names.some(f=>me[f]!==values[f]||stamps[f]!==times[f])){
+   if(el('profileDialog').open){
+    for(const [field,id] of Object.entries(fields)){
+     if(id&&el(id).value===draft[field]){el(id).value=values[field];draft[field]=values[field]}
+    }
+    if(photo===draft.avatar){photo=draft.avatar=values.avatar;el('avatarPreview').replaceChildren(avatar(values))}
+    el('accountName').textContent=values.name||'ตั้งชื่อผู้ตรวจสอบ';
+   }
+   me=values;stamps=times;apply();cache(me,stamps);
+  }
+  return Object.keys(patch).length>0;
+ }
+ function syncFailure(e){
+  if(!current())return;
+  clearTimeout(retry);
+  if(e.code==='permission-denied')return status('ซิงก์โปรไฟล์ไม่ได้ กรุณาตรวจสอบสิทธิ์บัญชี');
+  if(e.name==='QuotaExceededError')return status('พื้นที่เก็บข้อมูลในเครื่องไม่พอ');
+  status('ยังซิงก์โปรไฟล์ไม่สำเร็จ · จะลองใหม่อัตโนมัติ');
+  retry=setTimeout(listen,15000);
+ }
+ async function push(){
+  if(!current())return;
+  if(!navigator.onLine){status('ออฟไลน์ · รอซิงก์โปรไฟล์');return}
+  if(sending){queued=true;return}
+  const epoch=sessionId;
+  sending=true;queued=false;
+  status('กำลังซิงก์โปรไฟล์…');
+  try{
+   const ref=cloudBase();
+   await cloudDb.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    if(!current()||sessionId!==epoch)return;
+    const {patch}=merge(snap.data()?.privateProfileV1);
+    if(Object.keys(patch).length)tx.set(ref,{privateProfileV1:patch},{merge:true});
+   });
+   if(current()&&sessionId===epoch&&!queued)status('ซิงก์โปรไฟล์แล้ว');
+  }catch(e){if(sessionId===epoch)syncFailure(e)}
+  finally{sending=false;if(queued&&current())push()}
+ }
+ function listen(){
+  if(!current())return;
+  const epoch=++sessionId;
+  clearTimeout(retry);stopProfile?.();
+  if(!navigator.onLine)return status('ออฟไลน์ · รอซิงก์โปรไฟล์');
+  status('กำลังตรวจสอบโปรไฟล์…');
+  try{
+   stopProfile=cloudBase().onSnapshot({includeMetadataChanges:true},snap=>{
+    if(!current()||epoch!==sessionId||snap.metadata.hasPendingWrites||snap.metadata.fromCache)return;
+    try{
+     if(applyRemote(snap.data()?.privateProfileV1))push();
+     else status('ซิงก์โปรไฟล์แล้ว');
+    }catch(e){syncFailure(e)}
+   },syncFailure);
+  }catch(e){syncFailure(e)}
+ }
+ function startProfile(){
+  window.addEventListener('online',listen);
+  window.addEventListener('offline',listen);
+  window.addEventListener('pageshow',e=>{if(e.persisted)listen()});
+  el('profileRetry').onclick=listen;
+  listen();
+ }
  function apply(){
   el('profileOpen').replaceChildren(avatar(me));
   el('inspector').readOnly=true;el('inspector').value=me.name;
   el('inspector').placeholder='แตะเพื่อตั้งชื่อในโปรไฟล์';
  }
  function open(){
+  draft={...me};
   const own=records.filter(r=>r.inspectorUid===user.uid&&visibleRecord(r));
   el('accountName').textContent=me.name||'ตั้งชื่อผู้ตรวจสอบ';
   el('myCounts').textContent=new Set(own.map(r=>r.projectId)).size+' โครงการ · '+new Set(own.map(r=>r.projectId+'/'+r.pole)).size+' เสา · '+own.length+' ครั้ง · พบความเสียหาย '+own.filter(r=>r.damage>0).length+' ครั้ง';
@@ -46,8 +139,8 @@ const People=(()=>{
  function init(u){
   user=u;key='surveyProfile:'+u.uid;
   me={name:u.displayName||'',role:'',office:'',avatar:'',staff:'',phone:''};
-  try{Object.assign(me,JSON.parse(localStorage.getItem(key)||'{}'));shared=new Set(JSON.parse(localStorage.getItem(key+':verifiedShares')||'[]'))}catch{}
-  apply();
+  try{readLocal();shared=new Set(JSON.parse(localStorage.getItem(key+':verifiedShares')||'[]'))}catch{}
+  apply();startProfile();
   // Recover the owner's sharing state on a different browser without importing other accounts' private data.
   syncOwner().catch(()=>{});
   el('profileOpen').onclick=el('inspector').onclick=open;
@@ -55,17 +148,26 @@ const People=(()=>{
   el('avatarFile').onchange=async e=>{
    const file=e.target.files[0];if(!file)return;
    const url=URL.createObjectURL(file);
+   const saveButton=el('profileForm').querySelector('button.btn');saveButton.disabled=true;
    try{photo=await thumbnail(url,140);el('avatarPreview').replaceChildren(avatar({...me,avatar:photo}))}
    catch{el('profileMessage').textContent='อ่านภาพไม่ได้ กรุณาเลือกภาพใหม่'}
-   finally{URL.revokeObjectURL(url)}
+   finally{URL.revokeObjectURL(url);saveButton.disabled=false}
   };
   el('profileForm').onsubmit=async e=>{
    e.preventDefault();const name=el('myName').value.trim();
    if(!name){el('profileMessage').textContent='กรุณาระบุชื่อ';return}
    const updated={name,avatar:photo,role:el('myRole').value.trim(),office:el('myOffice').value.trim(),staff:el('staffCode').value.trim(),phone:el('myPhone').value.trim()};
-   try{localStorage.setItem(key,JSON.stringify(updated))}catch{el('profileMessage').textContent='บันทึกไม่ได้ กรุณาตรวจพื้นที่ในเครื่อง';return}
-   me=updated;apply();el('profileDialog').close();
-   if(shared.size)alert('บันทึกในเครื่องแล้ว หากต้องการเปลี่ยนโปรไฟล์ที่คนอื่นเห็น ให้กดอัปเดตการแชร์จากรายการที่แชร์ไว้')
+   if(!current())return;
+   const times={...stamps},values={...me};
+   for(const field of names){
+    if(updated[field]!==draft[field]||(field==='name'&&times.name===undefined)){
+     times[field]=Math.max(Date.now(),(times[field]||0)+1);
+     values[field]=updated[field];
+    }
+   }
+   try{cache(values,times)}catch{el('profileMessage').textContent='บันทึกไม่ได้ กรุณาตรวจพื้นที่ในเครื่อง';return}
+   me=values;stamps=times;apply();el('profileDialog').close();push();
+   if(shared.size)alert('บันทึกข้อมูลส่วนตัวแล้ว หากต้องการเปลี่ยนโปรไฟล์ที่คนอื่นเห็น ให้กดอัปเดตการแชร์จากรายการที่แชร์ไว้')
   };
   el('mine').onclick=()=>tab(false);el('others').onclick=()=>tab(true);
   el('byTime').onclick=()=>view('time');el('byPerson').onclick=()=>view('person');
@@ -83,7 +185,7 @@ const People=(()=>{
   const rows=await reports().where('audience','==','verified').where('shared','==',true).where('uid','==',user.uid).get(server);
   const saved=rows.empty?null:await profile().get(server);
   shared=new Set(rows.docs.map(d=>d.data().id));remember();
-  if(saved?.exists&&!localStorage.getItem(key)&&!el('profileDialog').open){
+  if(current()&&saved?.exists&&!Object.keys(stamps).length&&!localStorage.getItem(key)&&!el('profileDialog').open){
    const {name,role,office,avatar}=saved.data();
    me={...me,name,role,office,avatar};apply();
   }
