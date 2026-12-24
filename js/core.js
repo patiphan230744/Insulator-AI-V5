@@ -207,60 +207,73 @@ function isValidCoordinate(lat,lng){
   lat>=-90&&lat<=90&&lng>=-180&&lng<=180;
 }
 
+const gpsTargetMeters=1;
+let pendingFix=null;
+
+function cancelFix(){
+ gpsRequest++;
+ if(!pendingFix)return;
+ const current=pendingFix;
+ pendingFix=null;
+ clearTimeout(current.timer);
+ if(current.watch!=null)navigator.geolocation.clearWatch(current.watch);
+}
+
 function setCoordinates(lat,lng,source,accuracy=null){
  gps={lat,lng,source,accuracy};
  $("lat").value=lat.toFixed(7);
  $("lng").value=lng.toFixed(7);
- message(
-  "gpsStatus",
-  "✅ บันทึกพิกัดสำเร็จ ("+(source==="device"?"GPS อุปกรณ์":"กรอกด้วยตนเอง")+")\n"+
-  "ละติจูด: "+lat.toFixed(7)+"\n"+
-  "ลองจิจูด: "+lng.toFixed(7)+
-  (accuracy!==null?"\nความแม่นยำที่ระบบแจ้ง: "+Math.round(accuracy)+" เมตร":""),
-  "good"
- );
+ const poor=accuracy!==null && accuracy>gpsTargetMeters;
+ message("gpsStatus",
+  (poor?"⚠️ เกินเป้า 1 เมตร กดดึง GPS อีกครั้งได้":source==="device"?"✅ GPS อยู่ในเกณฑ์ที่อุปกรณ์รายงาน":"✅ ใช้พิกัดที่กรอก")+
+  (accuracy!==null?"\nรัศมีคลาดเคลื่อนโดยประมาณ "+(Math.ceil(accuracy*10)/10)+" เมตร":"")+
+  "\nละติจูด "+$("lat").value+"\nลองจิจูด "+$("lng").value,
+  poor?"warn":"good");
 }
 
 function getLocation(highAccuracy){
- gpsRequest++;
- const requestNumber=gpsRequest;
- gps=null;
-
- if(!navigator.geolocation){
-  message("gpsStatus","อุปกรณ์หรือ HTML Editor ไม่รองรับการหาตำแหน่ง","bad");
+ clearGPS();
+ if(!navigator.geolocation || !window.isSecureContext){
+  message("gpsStatus","ต้องใช้ HTTPS และอุปกรณ์ที่รองรับ GPS","warn");
   return;
  }
- if(!window.isSecureContext){
-  message("gpsStatus","เว็บนี้ไม่ได้เปิดใน Secure Context จึงอาจใช้ GPS ไม่ได้ กรุณาใช้เว็บ HTTPS หรือกรอกพิกัดเอง","warn");
-  return;
+ const request=gpsRequest, started=Date.now();
+ const pole=$("pole").value, project=activeProjectId;
+ const job=pendingFix={watch:null,timer:null};
+ let best=null;
+ function finish(reason){
+  if(request!==gpsRequest)return;
+  cancelFix();
+  if(project!==activeProjectId || pole!==$("pole").value)return;
+  if(best)setCoordinates(best.latitude,best.longitude,"device",best.accuracy);
+  else message("gpsStatus",reason||"ยังไม่ได้พิกัดใหม่ภายใน 3 วินาที กดดึง GPS อีกครั้ง","warn");
  }
-
- message("gpsStatus","⏳ กำลังค้นหาพิกัด โปรดอนุญาตการเข้าถึงตำแหน่ง...");
-
- navigator.geolocation.getCurrentPosition(
-  p=>{
-   if(requestNumber!==gpsRequest)return;
-   setCoordinates(
-    p.coords.latitude,
-    p.coords.longitude,
-    "device",
-    p.coords.accuracy
-   );
-  },
-  error=>{
-   if(requestNumber!==gpsRequest)return;
-   let text="ไม่สามารถดึง GPS ได้: "+error.message;
-   if(error.code===1)text+="\nตรวจสอบการอนุญาตตำแหน่ง";
-   if(error.code===3)text+="\nลองปุ่ม GPS แบบประหยัดพลังงาน หรือกรอกพิกัดเอง";
-   message("gpsStatus",text,"warn");
-  },
-  {
-   enableHighAccuracy:highAccuracy,
-   timeout:45000,
-   maximumAge:highAccuracy?0:60000
-  }
- );
+ message("gpsStatus","กำลังเลือกพิกัดใหม่ภายใน 3 วินาที เป้าหมาย 1 เมตร");
+ job.timer=setTimeout(()=>finish(),3000);
+ try{
+  job.watch=navigator.geolocation.watchPosition(position=>{
+   if(request!==gpsRequest)return;
+   const c=position.coords;
+   if(Date.now()-started>3000)return finish();
+   if(!Number.isFinite(position.timestamp)||position.timestamp<started||
+      !isValidCoordinate(c.latitude,c.longitude)||!Number.isFinite(c.accuracy)||c.accuracy<=0)return;
+   if(!best || c.accuracy<=best.accuracy)best=c;
+   if(best.accuracy<=gpsTargetMeters)finish();
+  },error=>{
+   if(error.code===1)finish("กรุณาอนุญาตให้เว็บใช้ตำแหน่ง แล้วกดดึง GPS อีกครั้ง");
+  },{enableHighAccuracy:highAccuracy,maximumAge:0,timeout:3000});
+ }catch{finish("เปิด GPS ไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ตำแหน่ง")}
 }
+
+$("pole").addEventListener("input",()=>{if(pendingFix)cancelFix()});
+for(const id of ["lat","lng"]){
+ $(id).addEventListener("input",()=>{
+  cancelFix();
+  gps=null;
+  message("gpsStatus","กำลังแก้ไขพิกัดด้วยตนเอง");
+ });
+}
+window.addEventListener("pagehide",()=>{if(pendingFix)clearGPS()});
 
 function getGPS(){getLocation(true)}
 function retryGPS(){getLocation(false)}
@@ -278,12 +291,12 @@ function useManualGPS(){
   alert("พิกัดไม่ถูกต้อง");
   return;
  }
- gpsRequest++;
+ cancelFix();
  setCoordinates(lat,lng,"manual");
 }
 
 function clearGPS(){
- gpsRequest++;
+ cancelFix();
  gps=null;
  $("lat").value="";
  $("lng").value="";
@@ -369,6 +382,7 @@ async function saveResult(){
   return;
  }
 
+ if(pendingFix){alert("กำลังเลือกพิกัด GPS กรุณารอสักครู่");return;}
  if($("lat").value.trim()||$("lng").value.trim()){
   const lat=Number($("lat").value);
   const lng=Number($("lng").value);
@@ -380,13 +394,15 @@ async function saveResult(){
    alert("กรุณาตรวจสอบพิกัดทั้งสองช่อง");
    return;
   }
-  if(!gps || gps.lat!==lat || gps.lng!==lng){
-   gpsRequest++;
+  if(!gps || Math.abs(gps.lat-lat)>5.01e-8 || Math.abs(gps.lng-lng)>5.01e-8){
+   cancelFix();
    gps={lat,lng,source:"manual",accuracy:null};
   }
  }
 
  if(!$("insulatorSelect").value){step(0);alert("กรุณาเลือกลูกถ้วยที่จะตรวจสอบก่อนบันทึก");return;}
+ if(gps?.source==="device" && gps.accuracy>gpsTargetMeters &&
+    !confirm("GPS รายงานรัศมีคลาดเคลื่อนประมาณ "+(Math.ceil(gps.accuracy*10)/10)+" เมตร เกินเป้า 1 เมตร บันทึกต่อหรือไม่?"))return;
  if(!gps){
   if(!confirm("ยังไม่มีพิกัด ต้องการบันทึกผลโดยไม่มี GPS หรือไม่?"))return;
  }
