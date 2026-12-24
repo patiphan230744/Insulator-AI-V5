@@ -105,48 +105,92 @@
   clear();const t=view;title.textContent='ข้อมูลผู้ใช้';
   body.append(button('‹ รายชื่อผู้ใช้',directory,'light'),make('h3',name),make('small',id));
   const staff=db.collection('staffApprovals').doc(id),base=db.collection('users').doc(id);
-  const roles=make('div'),rows=make('div'),more=button('โหลดผลตรวจเพิ่ม',()=>page(),'light');
+  const roles=make('div'),rows=make('div');
   body.append(roles,make('small','สิทธิ์เจ้าหน้าที่ใช้กับโครงการร่วมที่ตรวจสถานะอนุมัติ'),make('h3','ผลตรวจส่วนตัวบนคลาวด์'),rows);
-  const notice=make('small');notice.setAttribute('role','status');
-  body.append(notice,more);
-  const results=base.collection('inspections');
-  let last, simple=false, size=3;
-  async function fetchPage(){
-   let q=results;
-   if(!simple)q=q.orderBy(firebase.firestore.FieldPath.documentId(),'desc');
-   if(last)q=q.startAfter(last);
-   return q.limit(size).get(server);
-  }
-  async function page(){
-   if(!valid(t)||more.disabled)return;
-   more.disabled=true;more.textContent='กำลังโหลด…';notice.textContent='';
+  const results=base.collection('inspections'),catalog=new Map();
+  let step=0;
+  const live=k=>valid(t)&&k===step;
+  function begin(){rows.replaceChildren();panel.scrollTop=0;return ++step}
+  function retry(e,fn){rows.append(make('small',errorText(e)),button('ลองอีกครั้ง',fn,'light'))}
+  async function projectsList(){
+   const k=begin();rows.append(make('small','กำลังโหลดโครงการ…'));
    try{
-    let snap;
-    try{snap=await fetchPage()}
-    catch(e){
-     if(!valid(t))return;
-     const code=String(e?.code||'').replace(/^firestore\//,'');
-     if(['permission-denied','unauthenticated','unavailable','resource-exhausted'].includes(code))throw e;
-     if(!last&&!simple){
-      simple=true;
-     }else if(size===1)throw e;
-     size=1;
-     snap=await fetchPage();
-    }
-    if(!valid(t))return;
-    if(!last&&snap.empty)rows.append(make('p','ยังไม่มีผลตรวจบนคลาวด์'));
+    const snap=await base.collection('projects').get(server);
+    if(!live(k))return;
+    catalog.clear();rows.replaceChildren();
     for(const d of snap.docs){
-     try{rows.append(record(d,t))}
-     catch(e){rows.append(make('small','แสดงผลตรวจ '+d.id+' ไม่ได้ · '+errorText(e)))}
-     last=d;
+     const p=d.data();catalog.set(d.id,p);
+     const b=button('โครงการ '+(p.name||d.id)+' ›',()=>polesList(d.id),'row');
+     b.append(make('small',p.office||d.id));rows.append(b);
     }
-    if(simple&&!snap.empty)notice.textContent='แสดงตามลำดับรหัสจากเก่าไปใหม่';
-    more.hidden=snap.size<size;more.textContent='โหลดผลตรวจเพิ่ม';
-   }catch(e){
-    if(valid(t)){notice.textContent='โหลดผลตรวจไม่ได้ · '+errorText(e);more.textContent='ลองอีกครั้ง'}
-   }finally{more.disabled=false}
+    if(!catalog.size)rows.append(make('small','ยังไม่มีโครงการบนคลาวด์'));
+    rows.append(button('ค้นหาผลตรวจที่ไม่มีโครงการ',()=>polesList(null),'light'));
+   }catch(e){if(live(k)){rows.replaceChildren();retry(e,projectsList)}}
   }
-  page();
+  async function polesList(pid){
+   const k=begin(),groups=new Map(),name=pid===null?'ผลตรวจที่ไม่มีโครงการ':catalog.get(pid)?.name||pid;
+   const list=make('div'),msg=make('small','กำลังค้นหาเสา…');
+   rows.append(button('‹ โครงการทั้งหมด',projectsList,'light'),make('strong',name),list,msg);
+   const poleName=r=>String(r.pole||'ไม่ระบุเสา').trim();
+   function group(project,pole){
+    const key=JSON.stringify([project,pole]);
+    if(!groups.has(key))groups.set(key,{project,pole,refs:[]});
+    return groups.get(key);
+   }
+   function showPoles(){
+    if(!live(k))return;
+    list.replaceChildren();
+    for(const g of [...groups.values()].sort((a,b)=>a.pole.localeCompare(b.pole,'th',{numeric:true}))){
+     const b=button('เสา '+g.pole+' ›',()=>photos(g),'row');
+     b.append(make('small',(pid===null?(g.project||'ไม่ระบุโครงการ')+' · ':'')+g.refs.length+' ผลตรวจ'));list.append(b);
+    }
+    msg.textContent=groups.size?'เลือกเสาเพื่อดูภาพลูกถ้วย':'ยังไม่มีเสาหรือผลตรวจในโครงการนี้';
+   }
+   function photos(g){
+    const page=begin(),cards=make('div'),more=button('ดูผลตรวจเพิ่ม',next,'light');
+    rows.append(button('‹ '+name,()=>polesList(pid),'light'),make('strong','เสา '+g.pole),cards,more);
+    if(!g.refs.length)cards.append(make('small','ยังไม่มีผลตรวจสำหรับเสานี้'));
+    let offset=0;
+    async function next(){
+     more.disabled=true;
+     while(offset<g.refs.length){
+      if(!live(page))return;
+      const ref=g.refs[offset];
+      try{
+       const d=await ref.get(server);
+       if(!live(page))return;
+       if(d.exists&&(d.data().projectId||'')===g.project&&poleName(d.data())===g.pole)cards.append(record(d,t));
+       offset++;
+       if(offset%3===0)break;
+      }catch(e){if(live(page)){more.textContent=errorText(e)+' · ลองอีกครั้ง';more.disabled=false}return}
+     }
+     more.hidden=offset>=g.refs.length;more.disabled=false;more.textContent='ดูผลตรวจเพิ่ม';
+    }
+    next();
+   }
+   try{
+    if(pid!==null){
+     const pins=await base.collection('poles').where('projectId','==',pid).get(server);
+     if(!live(k))return;
+     for(const pin of pins.docs)group(pid,poleName(pin.data()));
+    }
+    const query=pid===null?results:results.where('projectId','==',pid);
+    let last;
+    do{
+     const snap=await (last?query.startAfter(last):query).limit(3).get(server);
+     if(!live(k))return;
+     for(const d of snap.docs){
+      const r=d.data(),project=r.projectId||'';
+      if(pid===null&&catalog.has(project))continue;
+      group(project,poleName(r)).refs.unshift(d.ref);
+     }
+     last=snap.size===3?snap.docs[2]:null;
+     msg.textContent='กำลังรวบรวมผลตรวจ · พบ '+groups.size+' เสา';
+    }while(last);
+    showPoles();
+   }catch(e){if(live(k)){msg.textContent='';retry(e,()=>polesList(pid))}}
+  }
+  projectsList();
   try{
    const s=await staff.get(server);if(!valid(t))return;
    const active=s.data()?.active===true;
@@ -174,19 +218,11 @@
  function record(doc,t,saved=false){
   const r=doc.data(),a=make('article'),label='เสา '+(r.pole||'–')+' · '+(r.insulatorId||'–');
   const date=r.date?(typeof r.date.toDate==='function'?r.date.toDate():new Date(r.date)).toLocaleString('th-TH'):'ไม่ระบุวันที่';
-  const wrap=make('div'),toggle=button('ลูกถ้วย '+(r.insulatorId||'ไม่ระบุรหัส')+' · เสา '+(r.pole||'–'),expand,'row');
-  const hint=make('small');
-  toggle.append(make('small',(r.demo?'ผลจำลอง · ':'')+date),hint);wrap.append(toggle,a);
-  let image;
-  function expand(){
-   a.hidden=!a.hidden;
-   toggle.setAttribute('aria-expanded',String(!a.hidden));
-   hint.textContent=a.hidden?(image?'ดูภาพและรายละเอียด ›':'ดูรายละเอียด ›'):'ซ่อนรายละเอียด ▴';
-   if(!a.hidden&&image&&!image.src)image.src=r.image;
-  }
+  const wrap=a;
+  a.append(make('strong','ลูกถ้วย '+(r.insulatorId||'ไม่ระบุรหัส')),make('small',(r.demo?'ผลจำลอง · ':'')+date));
   a.append(make('small','ผู้ตรวจ '+(r.inspector||'–')));
   if(/^data:image\/(jpeg|png|webp);base64,/i.test(r.image||'')){
-   const img=make('img');image=img;img.loading='lazy';img.alt=label;a.append(img);
+   const img=make('img');img.src=r.image;img.loading='lazy';img.alt=label;a.append(img);
   }else a.append(make('small','ไม่มีภาพบนคลาวด์'));
   a.append(make('p','เสียหาย '+(r.damage??'–')+' · สกปรก '+(r.dirt??'–')));
   if(r.gps)a.append(make('small','GPS '+r.gps.lat+', '+r.gps.lng));
@@ -217,6 +253,6 @@
    }catch(e){if(valid(t)){result.textContent=errorText(e);save.disabled=del.disabled=notes.disabled=status.disabled=false}}
   }
   const save=button('บันทึกการแก้ไข',()=>change(false)),del=button('ลบผลตรวจบนคลาวด์',()=>change(true),'danger');
-  a.append(status,notes,save,del,result);a.hidden=saved;expand();return wrap;
+  a.append(status,notes,save,del,result);return wrap;
  }
 })();
