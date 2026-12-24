@@ -3,22 +3,27 @@
 rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
+  // Reuse the existing approvedStaff() when merging this file.
+  function approvedStaff(){
+   return request.auth != null && exists(/databases/$(database)/documents/staffApprovals/$(request.auth.uid))
+    && get(/databases/$(database)/documents/staffApprovals/$(request.auth.uid)).data.active == true;
+  }
   function surveySignedIn(){
    return request.auth != null && request.auth.token.email_verified == true;
   }
   function surveyMember(){
-   return surveySignedIn() && get(/databases/$(database)/documents/surveyMembers/$(request.auth.uid)).data.active == true;
+   return surveySignedIn() && approvedStaff();
   }
   function surveyImage(s,maxSize){
    return s is string && s.size()<=maxSize && (s=='' || s.matches('data:image/jpeg;base64,[a-zA-Z0-9+/=]+'));
   }
-  match /surveyMembers/{uid}{
+  match /staffApprovals/{uid}{
    allow get: if surveySignedIn() && request.auth.uid==uid;
    // Admin SDK or Firebase console only for grants.
   }
   match /surveyProfiles/{uid}{
    allow read: if surveyMember();
-   allow delete: if surveySignedIn() && request.auth.uid==uid;
+   allow delete: if surveyMember() && request.auth.uid==uid;
    allow create,update: if surveyMember() && request.auth.uid==uid
     && request.resource.data.keys().hasOnly(['name','office','role','avatar'])
     && request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=80
@@ -40,7 +45,7 @@ service cloud.firestore {
    allow read: if surveyMember();
    allow create: if surveyMember() && validSurvey(request.resource.data);
    allow update: if surveyMember() && resource.data.uid==request.auth.uid && validSurvey(request.resource.data);
-   allow delete: if surveySignedIn() && resource.data.uid==request.auth.uid;
+   allow delete: if surveyMember() && resource.data.uid==request.auth.uid;
   }
  }
 }

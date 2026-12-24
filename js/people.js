@@ -89,7 +89,7 @@ const People=(()=>{
  }
  async function allowed(){
   if(!cloudDb||!user.emailVerified||cloudAuth.currentUser?.uid!==user.uid)throw Error('blocked');
-  const grant=await cloudDb.collection('surveyMembers').doc(user.uid).get(server);
+  const grant=await cloudDb.collection('staffApprovals').doc(user.uid).get(server);
   if(!grant.exists||grant.data().active!==true)throw Error('blocked');
  }
  function reason(e){

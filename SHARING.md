@@ -5,9 +5,9 @@
 ## สำหรับผู้ดูแล Firebase
 
 1. เปิด Firestore Database ใน Firebase Console แล้วสำรอง Rules ที่ใช้อยู่
-2. เปิดไฟล์ `sharing.rules` คัดลอกเฉพาะฟังก์ชันและบล็อก match ภายใน `match /databases/{database}/documents` ไปไว้ในขอบเขตเดียวกันของกฎเดิม คงกฎข้อมูลส่วนตัวใต้ `users/{uid}` ไว้ อย่านำทั้งไฟล์ไปทับกฎเดิม
-3. ตรวจว่าไม่มีกฎอื่นที่อนุญาตให้อ่านหรือเขียน `surveyMembers`, `surveyProfiles` และ `surveyReports` แบบครอบคลุมทุกบัญชี ตรวจด้วย Rules Playground แล้วกด Publish
-4. ตรวจตัวตนและ UID ของเจ้าหน้าที่จาก Authentication แล้วเพิ่มเอกสาร `surveyMembers/{uid}` โดยใช้ UID จริงเป็น Document ID และใส่ฟิลด์ `active` ชนิด Boolean ค่า true สำหรับผู้ที่อนุมัติแต่ละคน ทั้งผู้แชร์และผู้ดูต้องยืนยันอีเมลแล้ว ใช้ false เพื่อระงับการเข้าถึงใหม่
+2. เปิดไฟล์ `sharing.rules` คัดลอกเฉพาะฟังก์ชันและบล็อก match ภายใน `match /databases/{database}/documents` ไปไว้ในขอบเขตเดียวกันของกฎเดิม ใช้ approvedStaff() และ match /staffApprovals/{uid} ที่มีอยู่เดิม ห้ามประกาศซ้ำ คงกฎข้อมูลส่วนตัวใต้ `users/{uid}` ไว้ อย่านำทั้งไฟล์ไปทับกฎเดิม
+3. ตรวจว่าไม่มีกฎอื่นที่อนุญาตให้อ่านหรือเขียน `staffApprovals`, `surveyProfiles` และ `surveyReports` แบบครอบคลุมทุกบัญชี ตรวจด้วย Rules Playground แล้วกด Publish
+4. ตรวจตัวตนและ UID ของเจ้าหน้าที่จาก Authentication แล้วเพิ่มเอกสาร `staffApprovals/{uid}` โดยใช้ UID จริงเป็น Document ID และใส่ฟิลด์ `active` ชนิด Boolean ค่า true สำหรับผู้ที่อนุมัติแต่ละคน ทั้งผู้แชร์และผู้ดูต้องยืนยันอีเมลแล้ว ใช้ false เพื่อระงับการเข้าถึงใหม่
 5. ทดสอบบัญชีที่ได้รับอนุมัติ 2 บัญชีและบัญชีนอกกลุ่ม 1 บัญชี ตรวจว่าบัญชีที่สองเปิดรายการได้แต่แก้ไขหรือลบของบัญชีแรกไม่ได้ และบัญชีนอกกลุ่มอ่านรายการไม่ได้
 
 ## วิธีใช้
