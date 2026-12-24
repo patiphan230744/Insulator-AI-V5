@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/v5.css">
 <link rel="stylesheet" href="css/v5-enhancements.css?v=20261117">
-<link rel="stylesheet" href="css/field.css?v=pin30">
+<link rel="stylesheet" href="css/field.css?v=compact31">
 <style>
 #pageLinks{position:sticky;top:0;z-index:990;display:flex;justify-content:space-between;background:#f3f7fc;padding:4px 0;margin-bottom:6px;border-bottom:1px solid #d8e4f3}
 #pageLinks button{min-height:44px;padding:0 12px;border-radius:10px;background:white;border:1px solid #d7e4f5}
@@ -65,28 +65,24 @@
 <section id="scan" class="page">
 <div id="steps" class="line"><button onclick="step(0)">จุดตรวจ</button><button onclick="step(1)">ภาพถ่าย</button><button onclick="step(2)">พิกัด</button><button onclick="step(3)">ผลตรวจ</button></div>
 
-<div class="card">
+<div class="card pointFields">
 <h3>1. โครงการและจุดตรวจ</h3>
-<label for="scanProject">โครงการที่สำรวจ</label><select id="scanProject" onchange="chooseProject(this.value)"></select><p id="v5ProjectHelp" class="note">กรุณาเลือกโครงการสำรวจจริง</p>
-<button class="btn light" onclick="go('projectsPage')">＋ สร้าง / จัดการโครงการ</button>
+<div class="pair projectLine"><div><label for="scanProject">โครงการที่สำรวจ</label><select id="scanProject" onchange="chooseProject(this.value)"></select></div><div><button class="btn light" onclick="go('projectsPage')">จัดการโครงการ</button></div></div><p id="v5ProjectHelp" class="note">กรุณาเลือกโครงการสำรวจจริง</p>
 <label for="existingPole">เลือกเสาไฟฟ้าที่มีอยู่ (หรือกรอกเสาใหม่)</label>
 <select id="existingPole" onchange="V5.chooseExistingPole(this.value)"><option value="">＋ เสาใหม่ / กรอกรหัสเอง</option></select>
 <div class="msg info" id="v5PoleNotice">เลือกโครงการและกรอกรหัสเสา</div>
 
-<label>รหัสเสาไฟฟ้า</label>
-<input id="pole" placeholder="เช่น P-002" oninput="V5.onPoleInput()">
-<label>สถานะงาน</label><select id="workStatus"><option value="inspected">ตรวจแล้ว / รอยืนยัน</option><option value="followup">ต้องตรวจซ้ำ</option><option value="completed">ยืนยันผลแล้ว</option></select>
-<label for="units">ระบุจำนวนลูกถ้วย</label>
-<input id="units" type="number" min="1" max="500" step="1" placeholder="เช่น 6" oninput="V5.updateInsulatorOptions()">
+<div class="pair"><div><label for="pole">รหัสเสาไฟฟ้า</label>
+<input id="pole" placeholder="เช่น P-002" oninput="V5.onPoleInput()"></div><div><label for="units">ระบุจำนวนลูกถ้วย</label>
+<input id="units" type="number" min="1" max="500" step="1" placeholder="เช่น 6" oninput="V5.updateInsulatorOptions()"></div></div>
 <button id="savePoleButton" class="btn light" type="button" onclick="V5.savePole()">💾 บันทึกข้อมูลเสา / จำนวนลูกถ้วย</button>
 <label for="insulatorSelect">ลูกถ้วยที่จะตรวจสอบ</label><select id="insulatorSelect"><option value="">กรุณาระบุรหัสเสาและจำนวนลูกถ้วยก่อน</option></select>
+<div class="pair"><div><label for="workStatus">สถานะงาน</label><select id="workStatus"><option value="inspected">ตรวจแล้ว / รอยืนยัน</option><option value="followup">ต้องตรวจซ้ำ</option><option value="completed">ยืนยันผลแล้ว</option></select></div><div><label for="inspector">ชื่อผู้ตรวจสอบ</label>
+<input id="inspector" placeholder="ชื่อผู้ตรวจสอบ"></div></div>
 <details><summary>หมายเหตุการสำรวจ</summary><textarea id="remarks" placeholder="บันทึกรายละเอียด"></textarea></details>
-<label>ชื่อผู้ตรวจสอบ</label>
-<input id="inspector" placeholder="ชื่อผู้ตรวจสอบ">
 </div><div class="card"><h3>2. เลือกภาพลูกถ้วย</h3><input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
 <input id="galleryInput" type="file" accept="image/*" hidden>
-<button class="btn" onclick="document.getElementById('cameraInput').click()">📸 ถ่ายภาพด้วยกล้อง</button>
-<button class="btn light" onclick="document.getElementById('galleryInput').click()">🖼️ เลือกจากแกลเลอรี</button>
+<div class="pair"><div><button class="btn" onclick="document.getElementById('cameraInput').click()">📸 ถ่ายภาพ</button></div><div><button class="btn light" onclick="document.getElementById('galleryInput').click()">🖼️ แกลเลอรี</button></div></div>
 <canvas id="canvas"></canvas>
 <p id="photoStatus" class="note">ยังไม่ได้เลือกภาพ</p><button class="btn light" type="button" onclick="V5.resetInspectionDraft(true)">🧹 ล้างภาพและผลการตรวจที่ยังไม่บันทึก</button>
 </div>
@@ -96,13 +92,9 @@
 <div id="gpsStatus" class="msg info">ยังไม่ได้บันทึกพิกัด</div>
 <button class="btn" onclick="pickInspectionPoint()">ใช้พิกัดตำแหน่งปัจจุบัน</button>
 
-<label>ละติจูด (Latitude)</label>
-<input id="lat" type="number" step="any" inputmode="decimal" placeholder="เช่น 14.350000">
-<label>ลองจิจูด (Longitude)</label>
-<input id="lng" type="number" step="any" inputmode="decimal" placeholder="เช่น 100.570000">
-
-<button class="btn light" onclick="useManualGPS()">✅ ใช้พิกัดที่กรอก</button>
-<button class="btn light" onclick="clearGPS()">ล้างพิกัด</button>
+<div class="pair"><div><label for="lat">ละติจูด (Latitude)</label>
+<input id="lat" type="number" step="any" inputmode="decimal" placeholder="เช่น 14.350000"></div><div><label for="lng">ลองจิจูด (Longitude)</label>
+<input id="lng" type="number" step="any" inputmode="decimal" placeholder="เช่น 100.570000"></div></div><div class="pair"><div><button class="btn light" onclick="useManualGPS()">✅ ใช้พิกัดที่กรอก</button></div><div><button class="btn light" onclick="clearGPS()">ล้างพิกัด</button></div></div>
 <p class="note">สามารถกรอกพิกัดจากแอปแผนที่ได้เองเมื่อ GPS หมดเวลา การกรอกพิกัดเองไม่ใช่การวัด GPS อัตโนมัติ</p>
 </div>
 
@@ -115,7 +107,7 @@
 <button id="saveBtn" class="btn" onclick="saveResult()">💾 บันทึกผลการตรวจสอบ</button>
 <div id="saveStatus"></div>
 </div>
-<div id="v5SavedActions" class="card saved-actions" style="display:none" aria-live="polite"><h3>✅ บันทึกผลสำเร็จ</h3><p id="v5SavedSummary"></p><button class="btn" onclick="V5.nextInsulator()">➡️ ตรวจลูกถ้วยถัดไป (เสาเดิม)</button><button class="btn light" onclick="V5.nextPole()">📍 ตรวจเสาไฟฟ้าต้นถัดไป</button><button class="btn light" onclick="go('history')">🕒 ดูประวัติ</button></div>
+<div id="v5SavedActions" class="card saved-actions" style="display:none" aria-live="polite"><h3>✅ บันทึกผลสำเร็จ</h3><p id="v5SavedSummary"></p><button class="btn" onclick="V5.nextInsulator()">ลูกถ้วยถัดไป (เสาเดิม)</button><button class="btn light" onclick="V5.nextPole()">ตรวจเสาถัดไป</button><button class="btn light" onclick="go('history')">🕒 ดูประวัติ</button></div>
 </div>
 </section>
 
