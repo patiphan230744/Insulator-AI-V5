@@ -43,7 +43,7 @@ $('resend').onclick=async()=>{try{await cloudAuth.currentUser.sendEmailVerificat
 $('verified').onclick=async()=>{try{await cloudAuth.currentUser.reload();if(cloudAuth.currentUser.emailVerified)location.reload();else feedback('ยังไม่ได้ยืนยัน กรุณาตรวจอีเมล')}catch(e){feedback(e)}};
 function moduleFile(name){
  return new Promise((resolve,reject)=>{
-  const s=document.createElement('script');s.src='js/'+name+'.js?v=history26';s.onload=resolve;
+  const s=document.createElement('script');s.src='js/'+name+'.js?v=pin30';s.onload=resolve;
   s.onerror=()=>reject(new Error('โหลดส่วนประกอบไม่สำเร็จ กรุณารีเฟรช'));document.body.append(s);
  });
 }

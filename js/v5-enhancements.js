@@ -27,8 +27,9 @@
     const {latitude:lat,longitude:lng,accuracy} = position.coords;
     if (!validGPS(lat,lng)) { headingStatus('GPS ส่งพิกัดไม่ถูกต้อง'); return; }
     const ageMs = Math.max(0, Date.now() - (position.timestamp || Date.now()));
+    if (locationState.lastFix && position.timestamp < locationState.lastFix.when)return;
     if (ageMs > 60000) { headingStatus('GPS ยังไม่มีตำแหน่งใหม่ (ข้อมูลเก่าเกิน 1 นาที)'); return; }
-    locationState.lastFix = {lat,lng,accuracy,when:Date.now()};
+    locationState.lastFix = {lat,lng,accuracy,when:position.timestamp};
     if (!map && typeof loadMap === 'function') loadMap();
     if (!map || typeof L === 'undefined') return;
     bindMapDrag();
@@ -87,7 +88,7 @@
           headingStatus('ติดตาม GPS ไม่สำเร็จ: '+reason);
           if (err.code===1) { stopTracking(true); headingStatus('ไม่ได้รับอนุญาต GPS · เปิดสิทธิ์ตำแหน่งแล้วจึงกดเริ่มใหม่'); }
         },
-        {enableHighAccuracy:true,maximumAge:5000,timeout:20000}
+        {enableHighAccuracy:true,maximumAge:0,timeout:20000}
       );
       renderTrackingButton();
     } catch(err) { headingStatus('เปิด GPS ไม่สำเร็จ: '+err.message); stopTracking(true); }
@@ -103,7 +104,7 @@
   };
   const previousGo = window.go;
   window.go = function(page) {
-    if (page !== 'mapPage') { stopTracking(false); locationState.target = null; }
+    if (page !== 'mapPage') { cancelPinEdit?.(); endLocationPick(); stopTracking(false); locationState.target = null; }
     else { locationState.follow = !locationState.target; locationState.manualPause = false; }
     previousGo(page);
     if (page === 'mapPage') setTimeout(() => { if (isMapVisible()) { bindMapDrag(); startTracking(); } },250);
@@ -311,5 +312,57 @@
     }
   }
   searchInput.addEventListener('input',renderSearch);
-  window.InsulatorV5Enhancements = {startTracking,stopTracking,renderSearch,snapshot,summarize};
+  let pickTimer=null;
+  function endLocationPick(){
+    clearInterval(pickTimer);pickTimer=null;
+    byId('pickLocation').hidden=true;
+  }
+  window.pickInspectionPoint=()=>{
+    cancelFix();
+    const pid=activeProjectId,pole=byId('pole').value;
+    endLocationPick();
+    byId('pickLocation').hidden=false;
+    const button=byId('takeLocation');
+    button.disabled=true;
+    byId('pickStatus').textContent='กำลังหาจุดสีน้ำเงิน…';
+    window.go('mapPage');
+    let centered=false,lastAttempt=0;
+    pickTimer=setInterval(()=>{
+      const fix=bluePoint();
+      if(!fix && locationState.watchId!==null && Date.now()-lastAttempt>4000){
+        lastAttempt=Date.now();refreshBlue();
+      }
+      button.disabled=!fix;
+      byId('pickStatus').textContent=fix?'🔵 '+pole+' · '+coordinateText(fix)+(fix.accuracy!=null?' · ประมาณ '+(Math.ceil(fix.accuracy*10)/10)+' ม.':''):'รอ GPS สด กรุณาตรวจสิทธิ์ตำแหน่ง';
+      if(!centered && fix && map){
+        centered=true;
+        locationState.follow=true;
+        map.setView([fix.lat,fix.lng],Math.max(map.getZoom(),18),{animate:false});
+      }
+    },200);
+    function back(){endLocationPick();window.go('scan');step(2)}
+    byId('cancelLocation').onclick=back;
+    button.onclick=()=>{
+      const fix=bluePoint();
+      if(!fix || pid!==activeProjectId || pole!==byId('pole').value)return;
+      setCoordinates(fix.lat,fix.lng,'device',fix.accuracy);
+      back();
+    };
+  };
+  function bluePoint(){
+    const fix=locationState.lastFix;
+    if(!fix || !Number.isFinite(fix.when) || Date.now()-fix.when>10000 ||
+       locationState.watchId===null || !isMapVisible() || !myLocationMarker)return null;
+    const {lat,lng}=myLocationMarker.getLatLng();
+    if(lat!==fix.lat||lng!==fix.lng)return null;
+    return {lat,lng,source:'device',accuracy:Number.isFinite(fix.accuracy)?fix.accuracy:null};
+  }
+  function refreshBlue(){
+    startTracking();
+    if(bluePoint()||locationState.watchId===null)return;
+    const generation=locationState.generation;
+    navigator.geolocation.getCurrentPosition(p=>updateLocation(p,generation),()=>{},
+      {enableHighAccuracy:true,maximumAge:0,timeout:3000});
+  }
+  window.InsulatorV5Enhancements = {bluePoint,refreshBlue,holdMap:()=>{locationState.follow=false},startTracking,stopTracking,renderSearch,snapshot,summarize};
 })();

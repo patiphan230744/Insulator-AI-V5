@@ -662,7 +662,83 @@ function navigateToPole(destLat,destLng){
  );
 }
 
+let cancelPinEdit=null;
+function editPolePin(marker,r,useBlue){
+ const live=window.InsulatorV5Enhancements;
+ live.holdMap();
+ $("sheet").close();
+ map.closePopup();
+ const origin=marker.getLatLng(),icon=marker.getElement();
+ const label=icon.querySelector(".xy"),originalLabel=label.textContent;
+ let draft=null,wait=null,started=0;
+ const bar=L.DomUtil.create("div","pinEditor",map.getContainer());
+ L.DomEvent.disableClickPropagation(bar);
+ L.DomEvent.disableScrollPropagation(bar);
+ bar.innerHTML='<div role="status"></div><button type="button">🔵 ใช้จุดที่ยืน</button><button type="button" disabled>บันทึก</button><button type="button">ยกเลิก</button>';
+ const status=bar.firstChild,[here,save,cancel]=bar.querySelectorAll("button");
+ const report=t=>{status.textContent=r.pole+" · "+t};
+ const stopWait=()=>{clearInterval(wait);wait=null};
+ function preview(point){
+  stopWait();
+  draft=point;
+  marker.setLatLng(point);
+  label.textContent=coordinateText(point);
+  save.disabled=false;
+  report((point.source==="device"?"จุดสีน้ำเงิน":"ตำแหน่งที่เลือก")+
+   (point.accuracy!=null?" · คลาดเคลื่อนประมาณ "+(Math.ceil(point.accuracy*10)/10)+" ม.":""));
+ }
+ function takeBlue(){
+  const fix=live.bluePoint();
+  if(fix){
+   preview(fix);
+   map.setView([fix.lat,fix.lng],Math.max(map.getZoom(),18),{animate:false});
+  }else if(Date.now()-started>=3000){
+   stopWait();report("ยังไม่มี GPS ใหม่ ลองอีกครั้งหรือลากหมุด");
+  }
+ }
+ here.onclick=()=>{
+  stopWait();live.refreshBlue();started=Date.now();
+  report("กำลังรอจุดสีน้ำเงิน…");
+  save.disabled=true;wait=setInterval(takeBlue,150);takeBlue();
+ };
+ function manual({lat,lng}){
+  if(isValidCoordinate(lat,lng))preview({lat,lng,source:"map",accuracy:null});
+ }
+ const dragStart=()=>{stopWait();report("ปล่อยหมุดตรงตำแหน่งเสา")};
+ const dragEnd=()=>manual(marker.getLatLng());
+ const tap=e=>manual(e.latlng);
+ marker.setZIndexOffset(5000);
+ marker.dragging.enable();
+ marker.on("dragstart",dragStart).on("dragend",dragEnd);
+ map.on("click",tap);
+ map.getContainer().classList.add("editingPin");
+ icon.classList.add("chosenPin");
+ map.setView(origin,Math.max(map.getZoom(),18),{animate:false});
+ report("ลากหมุดหรือแตะตำแหน่งใหม่");
+ function finish(saved){
+  stopWait();
+  marker.dragging.disable();
+  marker.off("dragstart",dragStart).off("dragend",dragEnd);
+  map.off("click",tap);
+  marker.setZIndexOffset(0);
+  icon.classList.remove("chosenPin");
+  map.getContainer().classList.remove("editingPin");
+  bar.remove();cancelPinEdit=null;
+  if(!saved){marker.setLatLng(origin);label.textContent=originalLabel}
+ }
+ cancel.onclick=cancelPinEdit=()=>finish(false);
+ save.onclick=()=>{
+  if(!draft||wait!==null||save.disabled)return;
+  if(draft.accuracy>gpsTargetMeters && !confirm("GPS คลาดเคลื่อนประมาณ "+(Math.ceil(draft.accuracy*10)/10)+" เมตร เกินเป้า 1 เมตร ยังต้องการบันทึกหรือไม่?"))return;
+  try{V5.movePin(r.projectId,r.pole,draft)}
+  catch(e){alert("บันทึกหมุดไม่ได้ "+e.message);return}
+  r.gps=draft;finish(true);
+ };
+ if(useBlue)here.click();
+}
+
 function loadMap(){
+ cancelPinEdit?.();
  if(typeof L==="undefined"){
   $("map").textContent="โหลดแผนที่ไม่สำเร็จ โปรดตรวจสอบอินเทอร์เน็ต";
   return;
@@ -689,6 +765,7 @@ function loadMap(){
  points.forEach(r=>{
   const marker=polePin(r).addTo(map);
   marker.on("click",()=>{
+   if(cancelPinEdit || !$("pickLocation").hidden)return;
    $("sheet").showModal();
    $("mapDetail").innerHTML=`
     <b>${escapeHTML(r.pole)}</b><p>โครงการ: ${escapeHTML(projectName(r.projectId))}</p><p>สถานะ: ${escapeHTML(statusName(r.status))}</p>
@@ -696,9 +773,13 @@ function loadMap(){
     <p>ความเสียหาย: ${r.damage==null?"ยังไม่ตรวจ":escapeHTML(String(r.damage))+"/5"} ${r.demo?"(DEMO)":""}</p>
     <p>ความสกปรก: ${escapeHTML(String(r.dirt))}/3 ${r.demo?"(DEMO)":"(API)"}</p>
     <p>พิกัด: ${Number(r.gps.lat).toFixed(6)}, ${Number(r.gps.lng).toFixed(6)}</p>
-    <p>แหล่งที่มาของพิกัด: ${r.gps.source==="device"?"GPS อุปกรณ์":"กรอกด้วยตนเอง"}</p>
+    <p>แหล่งที่มาของพิกัด: ${r.gps.source==="device"?"GPS อุปกรณ์":r.gps.source==="map"?"เลือกบนแผนที่":"กรอกด้วยตนเอง"}</p>
+    <button class="btn bluePin">🔵 ใช้จุดที่ยืนเป็นตำแหน่งเสา</button>
+    <button class="btn light editPin">แก้ไขหมุดบนแผนที่</button>
     <button class="btn detailPole">📋 รายละเอียดเสา / ลูกถ้วย</button><button class="btn light navigateToPole">🧭 นำทางจากตำแหน่งปัจจุบันไปเสานี้</button>
    `;
+   $("mapDetail").querySelector(".bluePin").onclick=()=>editPolePin(marker,r,true);
+   $("mapDetail").querySelector(".editPin").onclick=()=>editPolePin(marker,r,false);
    $("mapDetail").querySelector(".detailPole").onclick=()=>($("sheet").close(),window.V5?.openPole(r.projectId||"legacy",r.pole));
    $("mapDetail").querySelector(".navigateToPole").onclick=()=>navigateToPole(Number(r.gps.lat),Number(r.gps.lng));
   });

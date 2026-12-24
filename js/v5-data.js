@@ -54,6 +54,25 @@
   if(!pole){el('pole').value='';el('units').value='';updateInsulatorOptions();return;}
   el('pole').value=pole;onPoleInput();
  }
+ // A confirmed pole location is independent of historical inspection GPS.
+ function movePin(pid,pole,point){
+  if(!hasPoleGPS(point)||!pid||!pole)throw Error('พิกัดหรือรหัสเสาไม่ถูกต้อง');
+  const old=lookup(pid,pole);
+  const inferred=old||projectPoleList(pid).find(p=>key(pid,p.pole)===key(pid,pole));
+  if(!inferred)throw Error('ไม่พบเสา กรุณาเปิดแผนที่ใหม่');
+  const now=new Date().toISOString();
+  const next={...old,projectId:pid,pole,units:inferred.units||1,gps:{...point},pinEditedAt:now,updatedAt:now};
+  const list=old?poles.map(p=>p===old?next:p):[...poles,next];
+  localStorage.setItem(KEY,JSON.stringify(list));
+  poles=list;
+  if(activeProjectId===pid && key(pid,el('pole').value)===key(pid,pole)){
+   cancelFix();
+   gps={...point};
+   el('lat').value=point.lat.toFixed(7);
+   el('lng').value=point.lng.toFixed(7);
+   message('gpsStatus','ใช้พิกัดเสาที่แก้ไขบนแผนที่','good');
+  }
+ }
  function savePole(silent=false){
   const pole=el('pole').value.trim(),units=getNumber(el('units').value);
   if(!pole||!units){if(!silent)alert('กรุณากรอกรหัสเสาและจำนวนลูกถ้วยที่ถูกต้อง (1–500)');return false;}
@@ -62,7 +81,7 @@
   const latText=el('lat').value.trim(),lngText=el('lng').value.trim();
   let pos=null;
   if(latText&&lngText&&isValidCoordinate(Number(latText),Number(lngText))){pos={lat:Number(latText),lng:Number(lngText),source:gps?.source||'manual'};}
-  const value={...existing,projectId:activeProjectId,pole,units,gps:pos||existing?.gps||null,updatedAt:new Date().toISOString()};
+  const value={...existing,projectId:activeProjectId,pole,units,gps:existing?.pinEditedAt?existing.gps:pos||existing?.gps||null,updatedAt:new Date().toISOString()};
   // Unit count changes do not erase inspection histories for retired insulators.
   if(existing)Object.assign(existing,value);else poles.push(value);
   try{persist();}catch(e){if(!silent)alert('บันทึกข้อมูลเสาไม่ได้: '+e.message);return false;}
@@ -72,7 +91,7 @@
   let p=lookup(r.projectId,r.pole);
   if(!p){p={projectId:r.projectId,pole:r.pole,units:Number(r.units)||1};poles.push(p);}
   p.units=Math.max(p.units||1,Number(r.units)||1);
-  if(r.gps)p.gps=r.gps;
+  if(r.gps && !p.pinEditedAt)p.gps=r.gps;
   p.updatedAt=r.date;try{persist();}catch(e){console.warn('Pole metadata not persisted',e)}renderPoleList();
  }
  function renderPoleList(){
@@ -99,7 +118,8 @@
    for(const x of items.sort((a,b)=>new Date(b.date)-new Date(a.date))){if(!latestByIns.has(x.insulatorId||'legacy'))latestByIns.set(x.insulatorId||'legacy',x);}
    const valid=items.find(x=>hasPoleGPS(x.gps));
    const savedPole=lookup(pid,r.pole);
-   const coordinate=valid?.gps||savedPole?.gps||null;
+   const coordinate=savedPole?.pinEditedAt && hasPoleGPS(savedPole.gps)
+    ? savedPole.gps : valid?.gps||savedPole?.gps||null;
    const worst=Math.max(...[...latestByIns.values()].map(x=>Number(x.damage)||0));
    result.push({...r,gps:coordinate,damage:worst});
   }
@@ -114,7 +134,7 @@
   const rs=getRecords(pid,pole).sort((a,b)=>new Date(b.date)-new Date(a.date));
   const latestByIns=new Map();for(const r of rs){if(!latestByIns.has(r.insulatorId||'legacy'))latestByIns.set(r.insulatorId||'legacy',r);}
   const worst=rs.length?Math.max(...[...latestByIns.values()].map(x=>Number(x.damage)||0)):null;
-  const latestGPS=rs.find(r=>r.gps)?.gps||p.gps;
+  const latestGPS=p.pinEditedAt && hasPoleGPS(p.gps)?p.gps:rs.find(r=>r.gps)?.gps||p.gps;
   const root=el('v5PoleDetail');root.replaceChildren();
   const head=document.createElement('div');head.className='pole-detail-head';
   head.innerHTML='<div><div class="mini-label">'+esc(projectName(pid))+'</div><h2>'+esc(pole)+'</h2><b style="color:'+statusColor(worst)+'">● '+status(worst)+'</b></div><p>ลูกถ้วย '+p.units+' ลูก · ประวัติ '+rs.length+' ครั้ง</p>'+
@@ -210,7 +230,11 @@
  function cloudPoleItems(){return poles.map(p=>({col:'poles',id:encodeURIComponent(key(p.projectId,p.pole)),data:p}));}
  function importCloudPoles(incoming){
   let n=0;for(const p of incoming){if(!p.projectId||!p.pole||!getNumber(p.units))continue;
-   if(!lookup(p.projectId,p.pole)){poles.push(p);n++;}}
+   const local=lookup(p.projectId,p.pole);
+   if(!local){poles.push(p);n++;}
+   else if(hasPoleGPS(p.gps) && Date.parse(p.pinEditedAt)>(Date.parse(local.pinEditedAt)||0)){
+    local.gps=p.gps;local.pinEditedAt=p.pinEditedAt;n++;
+   }}
   if(n){persist();refreshExisting();renderPoleList();}return n;
  }
  function init(){load();refreshExisting();updateInsulatorOptions();renderPoleList();bindEvents();
@@ -222,5 +246,5 @@
   const oldCreate=createProject;createProject=function(){oldCreate();refreshExisting();renderPoleList();};
   const oldDownload=cloudDownload;cloudDownload=async function(){await oldDownload();refreshExisting();renderPoleList();};
  }
- window.V5={init,resetInspectionDraft,nextInsulator,nextPole,afterInspection,mapSummaries,savePole,onPoleInput,chooseExistingPole,updateInsulatorOptions,openPole,renderPoleList,cloudPoleItems,importCloudPoles,projectStats};
+ window.V5={init,movePin,resetInspectionDraft,nextInsulator,nextPole,afterInspection,mapSummaries,savePole,onPoleInput,chooseExistingPole,updateInsulatorOptions,openPole,renderPoleList,cloudPoleItems,importCloudPoles,projectStats};
 })();

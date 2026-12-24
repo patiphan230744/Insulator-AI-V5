@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/v5.css">
 <link rel="stylesheet" href="css/v5-enhancements.css?v=20261117">
-<link rel="stylesheet" href="css/field.css?v=fullmap27">
+<link rel="stylesheet" href="css/field.css?v=pin30">
 <style>
 #pageLinks{position:sticky;top:0;z-index:990;display:flex;justify-content:space-between;background:#f3f7fc;padding:4px 0;margin-bottom:6px;border-bottom:1px solid #d8e4f3}
 #pageLinks button{min-height:44px;padding:0 12px;border-radius:10px;background:white;border:1px solid #d7e4f5}
@@ -94,7 +94,8 @@
 <div class="card">
 <h3>3. บันทึกพิกัด GPS</h3>
 <div id="gpsStatus" class="msg info">ยังไม่ได้บันทึกพิกัด</div>
-<button class="btn" onclick="getGPS()">📍 ดึงพิกัด GPS จริง</button>
+<button class="btn" onclick="pickInspectionPoint()">🔵 ใช้จุดที่ยืนบนแผนที่</button>
+<button class="btn light" onclick="getGPS()">📍 ดึงพิกัด GPS จริง</button>
 <button class="btn light" onclick="retryGPS()">🔄 ลอง GPS แบบประหยัดพลังงาน</button>
 
 <label>ละติจูด (Latitude)</label>
@@ -124,6 +125,10 @@
 
 <div class="card">
 <div class="line"><button id="coords" aria-pressed="true">พิกัด • เปิด</button><select aria-label="โครงการ" id="mapProject" onchange="loadMap()"></select></div>
+<div id="pickLocation" hidden>
+<div id="pickStatus" class="note" role="status"></div>
+<div class="line"><button class="btn" id="takeLocation">ใช้จุดสีน้ำเงิน</button><button class="btn light" id="cancelLocation">ยกเลิก</button></div>
+</div>
 <div id="map"></div>
 <details><summary>ตำแหน่งของฉันและคำอธิบายสี</summary>
 <p class="note">เทา ยังไม่ตรวจ · เขียว 0 · เหลือง 1–2 · ส้ม 3 · แดง 4–5<br>ใช้ระดับสูงสุดจากผลล่าสุดรายลูก รวมผลจำลอง</p>
@@ -217,6 +222,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="js/core.js?v=gps29"></script><script src="js/firebase.js?v=23"></script>
-<script src="js/field.js?v=fixedpins28"></script></body>
+<script src="js/core.js?v=pin30"></script><script src="js/firebase.js?v=23"></script>
+<script src="js/field.js?v=pin30"></script></body>
 </html>

@@ -75,3 +75,18 @@ dialog{width:min(450px,94%);max-height:80dvh;color:var(--ink);overflow-wrap:anyw
 .historyNav button{flex:none}
 #historyList .record img{max-height:46dvh}
 #historyList .record{overflow-wrap:anywhere}
+
+#pickLocation:not([hidden]) + #map{height:max(260px,calc(100dvh - 440px - env(safe-area-inset-bottom)))}
+#pickLocation:not([hidden]) + #map .pin{opacity:.35;pointer-events:none}
+#map .pinArt{position:relative;display:block;width:32px;height:32px}
+#map .bolt{box-sizing:border-box}
+#map .poleLabel,#map .xy,#map .bolt b{pointer-events:none}
+#map.editingPin .pin:not(.chosenPin){opacity:.38;pointer-events:none}
+#map.editingPin .pin:not(.chosenPin) .pinArt{pointer-events:none}
+#map .chosenPin{touch-action:none;cursor:grab}
+#map .chosenPin .bolt{box-shadow:0 0 0 4px #fff,0 0 0 7px #1670ed}
+#map .pinEditor{position:absolute;z-index:1001;bottom:18px;left:50%;transform:translateX(-50%);width:min(96%,370px);box-sizing:border-box;background:white;padding:7px;border-radius:14px;box-shadow:0 2px 14px #10234b44;display:grid;grid-template-columns:1.55fr 1fr 1fr;gap:4px;color:#113465;text-align:center;font:600 13px system-ui}
+#map .pinEditor div{grid-column:1/-1}
+#map .pinEditor button{margin:0;padding:5px 1px;min-height:40px;border:0;border-radius:9px;background:#e8f2ff;color:#124993;font:600 13px system-ui}
+#map .pinEditor button:nth-of-type(2){background:#095dc8;color:white}
+#map .pinEditor button:disabled{opacity:.45}
