@@ -368,6 +368,7 @@ function analyze(){
 }
 
 async function saveResult(){
+ if(projectBusy||activeProjectId&&!projectExists(activeProjectId))return alert("กรุณาตรวจสอบโครงการก่อนบันทึก");
  if(!result||!originalImage){
   alert("กรุณาวิเคราะห์ภาพก่อน");
   return;
@@ -466,7 +467,7 @@ function showHistory(){
   const current=insSelect.value;
   const project=$("historyProject").value,status=$("historyStatus").value;
   const includeLegacy=$("includeLegacyHistory")?.checked===true;
-  const eligible=records.filter(r=>(includeLegacy||(r.projectId&&r.projectId!=='legacy'))&&
+  const eligible=records.filter(r=>visibleRecord(r)&&(includeLegacy||(r.projectId&&r.projectId!=='legacy'))&&
     (project==='all'||(r.projectId||'legacy')===project)&&
     (status==='all'||(r.status||'inspected')===status));
   const ids=[...new Set(eligible.map(r=>r.insulatorId).filter(Boolean))].sort((a,b)=>

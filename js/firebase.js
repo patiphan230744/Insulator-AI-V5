@@ -77,13 +77,14 @@ function cloudRecord(r){
  return JSON.parse(JSON.stringify({...rest,imageInCloud:false,cloudUpdatedAt:new Date().toISOString()}));
 }
 async function cloudUpload(){
+ if(projectBusy)return;
  if(cloudBusy)return;
  cloudBusy=true;
  try{
   const base=cloudBase();cloudNotice('กำลังส่งข้อมูลสำรวจและโครงการ...');
   const ps=projects.filter(p=>p.id!=='legacy');
   // Sequential batches keep under the Firestore 500 writes/batch ceiling.
-  const items=[...ps.map(p=>({col:'projects',id:p.id,data:p})),...records.map(r=>({col:'inspections',id:r.id,data:cloudRecord(r)})),...window.V5.cloudPoleItems()];
+  const items=[...ps.map(p=>({col:'projects',id:p.id,data:p})),...records.filter(visibleRecord).map(r=>({col:'inspections',id:r.id,data:cloudRecord(r)})),...window.V5.cloudPoleItems()];
   for(let i=0;i<items.length;i+=400){
    const batch=cloudDb.batch();
    for(const item of items.slice(i,i+400))batch.set(base.collection(item.col).doc(item.id),item.data);
@@ -94,16 +95,18 @@ async function cloudUpload(){
  finally{cloudBusy=false}
 }
 async function cloudDownload(){
+ if(projectBusy)return;
  if(cloudBusy)return;
  cloudBusy=true;
  try{
   if(storageMode==='none')throw Error('เบราว์เซอร์ไม่รองรับการจัดเก็บในเครื่อง');
   const base=cloudBase();cloudNotice('กำลังดึงรายการจาก Cloud...');
   const [pSnap,rSnap,polesSnap]=await Promise.all([base.collection('projects').get(),base.collection('inspections').get(),base.collection('poles').get()]);
+  const removed=await deletedSurveyIds();
   const incomingProjects=pSnap.docs.map(d=>d.data()).filter(p=>p.id&&p.id!=='legacy'&&p.name&&p.office);
-  const newPs=incomingProjects.filter(p=>!projects.some(local=>local.id===p.id));
+  const newPs=incomingProjects.filter(p=>!removed.has(p.id)&&!projects.some(local=>local.id===p.id));
   const imported=rSnap.docs.map(d=>d.data()).filter(r=>r.id&&r.pole&&r.date);
-  const newRs=imported.filter(r=>!records.some(local=>local.id===r.id));
+  const newRs=imported.filter(r=>!removed.has(r.projectId)&&!records.some(local=>local.id===r.id));
   // Preserve local content, especially photographs.
   for(const r of newRs){
    const next={...r,image:r.image||'',imageInCloud:false};

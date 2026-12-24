@@ -17,8 +17,20 @@
  const statusColor=d=>d==null?"#71839b":+d>=4?"#dc2626":+d===3?"#ef8217":+d>=1?"#eab308":"#16a34a";
  function persist(){localStorage.setItem(KEY,JSON.stringify(poles));}
  function load(){try{let a=JSON.parse(localStorage.getItem(KEY)||'[]');poles=Array.isArray(a)?a:[]}catch(e){poles=[]}}
+ function projectPins(id){return poles.filter(p=>p.projectId===id)}
+ function replacePins(id,rows){
+  const next=poles.filter(p=>p.projectId!==id).concat(rows);
+  localStorage.setItem(KEY,JSON.stringify(next));
+  poles=next;
+ }
+ function refreshPins(){
+  if(selected&&!projectExists(selected.pid)){
+   selected=null;el('v5PoleDetail').textContent='กรุณาเลือกเสาจากหน้าโครงการหรือแผนที่';
+  }
+  refreshExisting();updateInsulatorOptions();renderPoleList();
+ }
  function projectPoleList(pid){
-  if(window.isLegacyProjectLike?.(pid))return [];
+  if(!projectExists(pid))return [];
   const ps=poles.filter(p=>p.projectId===pid&&!window.isLegacyProjectLike?.(p.projectId));
   const ids=new Set(ps.map(p=>key(p.projectId,p.pole)));
   for(const r of records.filter(r=>(r.projectId||'legacy')===pid)){
@@ -112,7 +124,7 @@
   const result=[];const visited=new Set();
   for(const r of records.slice().sort((a,b)=>new Date(b.date)-new Date(a.date))){
    const pid=r.projectId||'legacy',k=key(pid,r.pole);
-   if(window.isLegacyProjectLike?.(pid)||((chosen!=='all'&&chosen!==pid))||visited.has(k))continue;
+   if(!projectExists(pid)||((chosen!=='all'&&chosen!==pid))||visited.has(k))continue;
    visited.add(k);
    const items=getRecords(pid,r.pole),latestByIns=new Map();
    for(const x of items.sort((a,b)=>new Date(b.date)-new Date(a.date))){if(!latestByIns.has(x.insulatorId||'legacy'))latestByIns.set(x.insulatorId||'legacy',x);}
@@ -124,12 +136,13 @@
    result.push({...r,gps:coordinate,damage:worst});
   }
   // Also show poles with coordinates that have not been inspected yet (neutral marker).
-  for(const p of poles){if(window.isLegacyProjectLike?.(p.projectId)||((chosen!=='all'&&chosen!==p.projectId))||visited.has(key(p.projectId,p.pole)))continue;
+  for(const p of poles){if(!projectExists(p.projectId)||((chosen!=='all'&&chosen!==p.projectId))||visited.has(key(p.projectId,p.pole)))continue;
    result.push({pole:p.pole,projectId:p.projectId,gps:p.gps,damage:null,inspector:'ยังไม่ตรวจ',dirt:'–',status:'inspected'});
   }
   return result;
  }
  function openPole(pid,pole){
+  if(!projectExists(pid))return;
   selected={pid,pole};const p=lookup(pid,pole)||projectPoleList(pid).find(p=>p.pole===pole)||{projectId:pid,pole,units:1};
   const rs=getRecords(pid,pole).sort((a,b)=>new Date(b.date)-new Date(a.date));
   const latestByIns=new Map();for(const r of rs){if(!latestByIns.has(r.insulatorId||'legacy'))latestByIns.set(r.insulatorId||'legacy',r);}
@@ -227,9 +240,9 @@
   el('pole').focus();
  }
  function projectStats(pid){const list=projectPoleList(pid);const inspected=list.filter(p=>getRecords(pid,p.pole).length>0).length;return {total:list.length,inspected};}
- function cloudPoleItems(){return poles.map(p=>({col:'poles',id:encodeURIComponent(key(p.projectId,p.pole)),data:p}));}
+ function cloudPoleItems(){return poles.filter(p=>projectExists(p.projectId)).map(p=>({col:'poles',id:encodeURIComponent(key(p.projectId,p.pole)),data:p}));}
  function importCloudPoles(incoming){
-  let n=0;for(const p of incoming){if(!p.projectId||!p.pole||!getNumber(p.units))continue;
+  let n=0;for(const p of incoming){if(!projectExists(p.projectId)||!p.pole||!getNumber(p.units))continue;
    const local=lookup(p.projectId,p.pole);
    if(!local){poles.push(p);n++;}
    else if(hasPoleGPS(p.gps) && Date.parse(p.pinEditedAt)>(Date.parse(local.pinEditedAt)||0)){
@@ -246,5 +259,5 @@
   const oldCreate=createProject;createProject=function(){oldCreate();refreshExisting();renderPoleList();};
   const oldDownload=cloudDownload;cloudDownload=async function(){await oldDownload();refreshExisting();renderPoleList();};
  }
- window.V5={init,movePin,resetInspectionDraft,nextInsulator,nextPole,afterInspection,mapSummaries,savePole,onPoleInput,chooseExistingPole,updateInsulatorOptions,openPole,renderPoleList,cloudPoleItems,importCloudPoles,projectStats};
+ window.V5={init,projectPins,replacePins,refreshPins,movePin,resetInspectionDraft,nextInsulator,nextPole,afterInspection,mapSummaries,savePole,onPoleInput,chooseExistingPole,updateInsulatorOptions,openPole,renderPoleList,cloudPoleItems,importCloudPoles,projectStats};
 })();

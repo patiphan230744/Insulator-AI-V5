@@ -49,15 +49,86 @@ function chooseProject(id){
  try{storeProjects()}catch(e){activeProjectId=old;alert('เปลี่ยนโครงการไม่ได้');return}
  syncSelectors();renderProjects();refreshDashboard();
 }
+const DELETED_KEY='INSULATOR_DELETED_PROJECTS'+accountSuffix;
+let projectBusy=false;
+function projectExists(id){return projects.some(p=>p.id===id&&!isLegacyProjectLike(p))}
+function visibleRecord(r){return !r.projectId||r.projectId==='legacy'||projectExists(r.projectId)}
+async function deletedSurveyIds(){
+ const ids=new Set(JSON.parse(localStorage.getItem(DELETED_KEY)||'[]'));
+ // Also recognize projects moved to the old trash before this version.
+ const keys=await trashOperation((store,done)=>{
+  const req=store.getAllKeys();req.onsuccess=()=>done(req.result);
+ });
+ for(const k of keys)if(k.startsWith('project:')&&!projectExists(k.slice(8)))ids.add(k.slice(8));
+ return ids;
+}
+async function changeSurvey(project,bundle,restore){
+ const id=project.id,oldPins=V5.projectPins(id),before=projects,oldActive=activeProjectId;
+ const oldDeleted=localStorage.getItem(DELETED_KEY)||'[]';
+ const deleted=new Set(JSON.parse(oldDeleted));
+ const rows=bundle?.rows||records.filter(r=>r.projectId===id),pins=bundle?.pins||oldPins;
+ const others=records.filter(r=>r.projectId!==id);
+ const occupied=new Set(others.map(r=>r.id));
+ if(restore&&rows.some(row=>occupied.has(row.id)))throw Error('รหัสประวัติซ้ำกับอีกโครงการ');
+ const next=restore?[...others,...rows]:others;
+ if(restore){deleted.delete(id);projects=[...projects,project];if(!activeProjectId)activeProjectId=id}
+ else{deleted.add(id);projects=projects.filter(p=>p.id!==id);if(activeProjectId===id)activeProjectId=projects[0]?.id||''}
+ try{
+  localStorage.setItem(DELETED_KEY,JSON.stringify([...deleted]));
+  storeProjects();
+  V5.replacePins(id,restore?pins:[]);
+  if(rows.length){
+   if(storageMode==='indexeddb'){
+    await new Promise((resolve,reject)=>{
+     const tx=db.transaction(STORE,'readwrite'),store=tx.objectStore(STORE);
+     tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('บันทึกประวัติไม่สำเร็จ'));
+     try{for(const row of rows)restore?store.put(row):store.delete(row.id)}
+     catch(e){tx.abort();reject(e)}
+    });
+   }else if(storageMode==='localstorage')localStorage.setItem(FALLBACK,JSON.stringify(next));
+   else throw Error('ไม่พบพื้นที่จัดเก็บประวัติ');
+  }
+ }catch(e){
+  projects=before;activeProjectId=oldActive;
+  localStorage.setItem(DELETED_KEY,oldDeleted);
+  storeProjects();V5.replacePins(id,oldPins);throw e;
+ }
+ records=next.sort(newestFirst);
+ if(!restore&&oldActive===id){
+  V5.resetInspectionDraft();
+  $('pole').value=$('units').value=$('remarks').value='';
+  $('v5PoleNotice').textContent='เลือกโครงการและกรอกรหัสเสา';
+  clearGPS();
+ }
+}
+function refreshSurveyViews(){
+ syncSelectors();renderProjects();V5.refreshPins();refreshDashboard();updateCount();
+ $('groupList').replaceChildren();$('groupList').hidden=true;
+ $('mapDetail').replaceChildren();$('sheet').close();
+ if(map)loadMap();
+ window.InsulatorV5Enhancements?.renderSearch();
+ showHistory();
+}
+async function restoreSurvey(item,bundle){
+ if(projectExists(item.id))return;
+ projectBusy=true;
+ try{await changeSurvey(item,bundle,true)}finally{projectBusy=false}
+}
 async function removeProject(id){
- if(isLegacyProjectLike(id)){alert('ไม่สามารถลบโครงการข้อมูลเดิม');return}
- if(records.some(r=>r.projectId===id)){alert('โครงการมีประวัติการตรวจอยู่ ไม่อนุญาตให้ลบเพื่อป้องกันข้อมูลสูญหาย');return}
- if(!confirm('ย้ายโครงการไปถังขยะในเครื่อง 30 วัน?'))return;
- try{await retain('project',projects.filter(p=>p.id===id))}catch{return alert('สำรองไม่ได้ จึงยกเลิกการลบ')};
- const before=projects.slice(),old=activeProjectId;
- projects=projects.filter(p=>p.id!==id);if(activeProjectId===id)activeProjectId=projects[0]?.id||'';
- try{storeProjects()}catch(e){projects=before;activeProjectId=old;alert('ลบไม่สำเร็จ');return}
- syncSelectors();renderProjects();refreshDashboard();
+ if(projectBusy||cloudBusy)return alert('กำลังจัดการข้อมูล กรุณาลองอีกครั้ง');
+ const project=projects.find(p=>p.id===id);
+ if(!project||isLegacyProjectLike(id))return;
+ const rows=records.filter(r=>r.projectId===id),pins=V5.projectPins(id);
+ const count=V5.projectStats(id).total;
+ if(!confirm('ย้ายโครงการ “'+project.name+'” พร้อมเสา '+count+' ต้น หมุด และประวัติ '+rows.length+' รายการ ไปถังขยะในเครื่อง 30 วัน? สำเนาบน Cloud จะยังอยู่'))return;
+ projectBusy=true;
+ try{
+  const bundle={rows,pins};
+  await retain('project',[project],bundle);
+  await changeSurvey(project,bundle,false);
+ }catch(e){alert('ย้ายโครงการไม่สำเร็จ '+e.message);return}
+ finally{projectBusy=false}
+ refreshSurveyViews();showTrash();
 }
 function renderProjects(){
  const root=$('projectList');root.replaceChildren();
@@ -104,6 +175,7 @@ function filteredRecords(){
  const pairLat=pair?Number(pair[1]):null,pairLng=pair?Number(pair[2]):null;
  const validPair=!!pair && isValidCoordinate(pairLat,pairLng);
  return records.filter(r=>{
+  if(!visibleRecord(r))return false;
   if(!includeLegacy&&(!r.projectId||r.projectId==='legacy'))return false;
   if((p!=='all'&&(r.projectId||'legacy')!==p)||(status!=='all'&&(r.status||'inspected')!==status))return false;
   if(insulator!=='all'&&(insulator==='__unassigned__'?!!r.insulatorId:String(r.insulatorId||'')!==insulator))return false;

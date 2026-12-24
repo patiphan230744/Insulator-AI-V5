@@ -43,7 +43,7 @@ $('resend').onclick=async()=>{try{await cloudAuth.currentUser.sendEmailVerificat
 $('verified').onclick=async()=>{try{await cloudAuth.currentUser.reload();if(cloudAuth.currentUser.emailVerified)location.reload();else feedback('ยังไม่ได้ยืนยัน กรุณาตรวจอีเมล')}catch(e){feedback(e)}};
 function moduleFile(name){
  return new Promise((resolve,reject)=>{
-  const s=document.createElement('script');s.src='js/'+name+'.js?v=pin30';s.onload=resolve;
+  const s=document.createElement('script');s.src='js/'+name+'.js?v=project32';s.onload=resolve;
   s.onerror=()=>reject(new Error('โหลดส่วนประกอบไม่สำเร็จ กรุณารีเฟรช'));document.body.append(s);
  });
 }
@@ -275,13 +275,13 @@ function trashOperation(run){
    let result;
    tx.oncomplete=()=>{database.close();resolve(result)};
    tx.onabort=()=>{database.close();reject(tx.error)};
-   run(store,value=>{result=value});
+   try{run(store,value=>{result=value})}catch(e){tx.abort();reject(e)}
   };
  });
 }
-async function retain(kind,values){
+async function retain(kind,values,bundle=null){
  const time=Date.now();
- await trashOperation(store=>values.forEach(item=>store.put({key:kind+':'+item.id,kind,item,time,by:cloudAuth.currentUser.email})));
+ await trashOperation(store=>values.forEach(item=>store.put({key:kind+':'+item.id,kind,item,time,bundle,by:cloudAuth.currentUser.email})));
 }
 async function showTrash(){
  const root=$('trashList');
@@ -289,25 +289,29 @@ async function showTrash(){
   const items=await trashOperation((store,done)=>{
    const req=store.getAll();req.onsuccess=()=>{
     const active=[];
+    const deleted=new Set(JSON.parse(localStorage.getItem(DELETED_KEY)||'[]'));
     for(const rec of req.result){
+     if(rec.kind==='project'&&!projectExists(rec.item.id))deleted.add(rec.item.id);
      if(Date.now()-rec.time>=30*86400000)store.delete(rec.key);else active.push(rec);
     }
+    try{if(deleted.size)localStorage.setItem(DELETED_KEY,JSON.stringify([...deleted]))}catch(e){console.warn('Cannot persist removed project IDs',e)}
     done(active);
    };
   });
   root.textContent=items.length?'':'ไม่มีรายการในถังขยะ';
-  for(const {key,kind,item,time,by} of items){
+  for(const {key,kind,item,time,by,bundle} of items){
    const row=document.createElement('p'),button=document.createElement('button');
    row.textContent=(kind==='project'?item.name:item.pole+' / '+item.insulatorId)+' · '+dateText(time)+' · '+by+' ';
    button.textContent='กู้คืน';button.onclick=async()=>{
     try{
      if(kind==='project'){
-      if(!projects.some(p=>p.id===item.id)){projects.push(item);try{storeProjects()}catch(e){projects.pop();throw e}}
+      if(cloudBusy||projectBusy)return alert('กำลังจัดการข้อมูล กรุณาลองอีกครั้ง');
+      await restoreSurvey(item,bundle);
      }else if(!records.some(r=>r.id===item.id)){
       if(item.projectId&&!isLegacyProjectLike(item.projectId)&&!projects.some(p=>p.id===item.projectId))return alert('กรุณากู้คืนโครงการก่อน');
       await writeRecord(item);
      }
-     await trashOperation(s=>s.delete(key));syncSelectors();refreshDashboard();showTrash();
+     await trashOperation(s=>s.delete(key));refreshSurveyViews();showTrash();
     }catch(e){alert('กู้คืนไม่สำเร็จ '+e.message)}
    };
    row.append(button);root.append(row);
