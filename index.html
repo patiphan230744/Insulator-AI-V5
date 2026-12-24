@@ -62,7 +62,7 @@
 <label>หน่วยงาน<input maxlength="100" id="myOffice"></label>
 <p class="note">ผู้ใช้ที่ยืนยันอีเมลทุกคนจะเห็นรูป ชื่อ ตำแหน่ง และหน่วยงานเมื่อคุณแชร์ผลตรวจ</p>
 <label>รหัสประจำตัวพนักงาน<input type="text" maxlength="40" id="staffCode" autocomplete="off" placeholder="เช่น 001234"></label>
-<p class="note">รหัสพนักงาน เบอร์โทร และอีเมลเห็นได้เฉพาะเจ้าของบัญชี</p>
+<p class="note">เบอร์โทรและอีเมลเป็นส่วนตัว รหัสพนักงานจะซ่อนจนกว่าคุณเลือกเปิดเผย</p>
 <details><summary>เบอร์โทรศัพท์และอีเมล</summary>
 <p id="myAccount" class="note"></p>
 <label>เบอร์โทรศัพท์<input type="tel" maxlength="30" id="myPhone"></label>
@@ -70,7 +70,17 @@
 <div class="line"><span id="profileSync" class="note" role="status"></span><button type="button" id="profileRetry">ซิงก์อีกครั้ง</button></div>
 <div role="status" id="profileMessage" class="note"></div>
 <button class="btn">บันทึกโปรไฟล์</button>
-</form></dialog>
+</form>
+<section id="directoryPanel">
+<h3>การค้นหาโปรไฟล์</h3>
+<p class="note">ผู้ใช้ที่ยืนยันอีเมลทุกคน รวมถึงคนนอกหน่วยงาน จะเห็นชื่อ รูป ตำแหน่ง และหน่วยงานเมื่อเปิดให้ค้นหา โดยไม่ต้องแชร์ผลตรวจ</p>
+<p class="note">ใช้ข้อมูลที่บันทึกแล้ว หากแก้โปรไฟล์ ให้บันทึกก่อนแล้วกลับมาอัปเดตรายชื่อ การปิดค้นหาไม่ยกเลิกผลตรวจที่แชร์ไว้</p>
+<p id="directoryState" role="status" class="note"></p>
+<label class="shareOption"><input type="checkbox" id="listStaff" autocomplete="off" disabled>แสดงและให้ค้นหาด้วยรหัสพนักงานด้วย</label>
+<button type="button" class="btn" id="publishEntry" disabled>เปิดให้ค้นหา</button>
+<button type="button" class="btn light" id="hideEntry" hidden>ปิดการค้นหา</button>
+<button type="button" id="retryEntry" hidden>ลองใหม่</button>
+</section></dialog>
 <main>
 <div id="pageLinks" hidden><button type="button" id="pageBack">← ย้อนกลับ</button><button type="button" onclick="go('home')">กลับหน้าหลัก</button></div>
 <section id="home" class="page active">
@@ -152,8 +162,8 @@
 <div class="line tabs" id="ownership"><button id="mine" class="chosen">ประวัติของฉัน</button><button id="others">ประวัติของผู้อื่น</button></div>
 <div id="teamHistory" hidden>
 <div class="card">
-<div class="line tabs"><button id="byTime" class="chosen">ตรวจล่าสุด</button><button id="byPerson">รายชื่อผู้ตรวจ</button></div>
-<input type="search" id="peopleSearch" placeholder="ชื่อผู้ตรวจ หน่วยงาน โครงการ รหัสเสา หรือลูกถ้วย" aria-label="ค้นหาประวัติของผู้อื่น">
+<div class="line tabs"><button id="byTime">ตรวจล่าสุด</button><button id="byPerson" class="chosen">รายชื่อผู้ใช้</button></div>
+<input type="search" id="peopleSearch" placeholder="ชื่อ นามสกุล รหัสพนักงาน หรือหน่วยงาน" aria-label="ค้นหาประวัติของผู้อื่น">
 <div class="line"><input type="date" id="peopleDate" aria-label="วันที่ตรวจ"><button id="peopleReset">ล้าง</button><button id="peopleReload">รีเฟรช</button></div>
 <div class="note" id="peopleStatus" role="status"></div></div>
 <div id="peopleList"></div></div><div id="personalHistory">
@@ -238,5 +248,5 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="js/core.js?v=stats40"></script><script src="js/firebase.js?v=cloud38"></script><script src="js/private-sync.js?v=cloud38"></script>
-<script src="js/people.js?v=stats40"></script><script src="js/field.js?v=cloud38"></script></body>
+<script src="js/people.js?v=directory41"></script><script src="js/field.js?v=cloud38"></script></body>
 </html>

@@ -48,6 +48,19 @@ service cloud.firestore {
    allow update: if surveyMember() && resource.data.uid==request.auth.uid && validSurvey(request.resource.data);
    allow delete: if surveyMember() && resource.data.uid==request.auth.uid;
   }
+  match /userDirectory/{uid} {
+   function owner() { return surveySignedIn() && request.auth.uid == uid; }
+   allow get: if owner() || (surveySignedIn() && resource.data.listed == true);
+   allow list: if surveySignedIn() && resource.data.listed == true;
+   allow delete: if owner();
+   allow create, update: if owner() && request.resource.data.listed == true
+    && request.resource.data.keys().hasOnly(['listed','name','role','office','avatar','staff'])
+    && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+    && request.resource.data.role is string && request.resource.data.role.size() <= 80
+    && request.resource.data.office is string && request.resource.data.office.size() <= 100
+    && surveyImage(request.resource.data.avatar,65000)
+    && (!('staff' in request.resource.data) || (request.resource.data.staff is string && request.resource.data.staff.size() <= 40));
+  }
   match /verifiedProfiles/{uid}{
    allow read: if surveySignedIn() && resource.data.shared == true && resource.data.audience == 'verified';
    allow delete: if surveySignedIn() && request.auth.uid==uid;
