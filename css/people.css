@@ -1,0 +1,27 @@
+
+#profileOpen{padding:0;display:grid;place-items:center;flex:none}
+.portrait{display:inline-grid;place-items:center;width:44px;height:44px;overflow:hidden;flex:none;border-radius:50%;background:#dbeafe;color:#104aab;font-size:18px;font-weight:700}
+.portrait img{height:100%;width:100%;object-fit:cover}
+#profileOpen .portrait{width:32px;height:32px;font-size:15px}
+.personHead{display:flex;gap:10px;align-items:center;text-align:left;overflow-wrap:anywhere}
+.personHead small{display:block;font-weight:400;color:#526989;font-size:13px}
+.personLink{width:100%;padding:4px 0;text-align:left}
+.personLink:after{content:'›';font-size:22px}
+.personLink{display:flex;justify-content:space-between;gap:6px;align-items:center}
+#profileDialog{max-height:88dvh;padding:15px}
+#profileDialog .personHead{padding:12px;border-radius:14px;background:#f0f6ff}
+#profileDialog .portrait{width:54px;height:54px}
+#profileDialog #avatarFile{font-size:13px}
+#profileDialog #removeAvatar{font-size:13px}
+#peopleList article,#peopleList .card{overflow-wrap:anywhere}
+#peopleList article h3{border-top:1px solid #e0eafa;margin-top:8px;padding-top:9px}
+#peopleList .sharedPhoto{display:block;max-height:270px;width:100%;object-fit:contain;background:#eff5fc;border-radius:10px;margin:8px 0}
+#teamHistory .line button{flex-shrink:0}
+#peopleDate{min-width:0;flex:1}
+#peopleList a{display:inline-block;padding:8px 0}
+.shareOption{display:flex;align-items:center;gap:8px;min-height:36px}
+.shareOption input[type=checkbox]{margin:0;width:20px;height:20px;min-height:0}
+@media(max-width:400px){header>.line{gap:4px}header .identity{font-size:16px}header #modeTag{font-size:11px;padding-inline:5px}}
+@media(max-width:355px){header .identity .logo{display:none}header{padding-inline:5px}}
+
+#historyList .portrait img{height:100%;object-fit:cover;border-radius:50%}

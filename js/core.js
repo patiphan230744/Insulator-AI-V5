@@ -162,7 +162,7 @@ function go(id){
   b.classList.toggle("active",b.dataset.page===id);
  });
  window.scrollTo(0,0);
- if(id==="history")showHistory();if(id==="settings")showTrash();
+ if(id==="history"){showHistory();People.revisit()}if(id==="settings")showTrash();
  if(id==="home")refreshDashboard();
  if(id==="projectsPage")renderProjects();
  if(id==="mapPage")setTimeout(()=>{if($("mapPage").classList.contains("active")){loadMap();locateMeOnMap(!markers.length);}},200);
@@ -376,7 +376,8 @@ async function saveResult(){
 
  if(!activeProjectId){step(0);alert("กรุณาเลือกโครงการ");return;}
  const pole=$("pole").value.trim();
- const inspector=$("inspector").value.trim();
+ const inspector=People.name();
+ if(!inspector){People.open();return}
 
  if(!pole||!inspector){step(0);
   alert("กรุณากรอกรหัสเสาและชื่อผู้ตรวจสอบ");
@@ -416,7 +417,7 @@ async function saveResult(){
  const canvas=$("canvas");
  const record={
   id:String(Date.now())+"-"+Math.random().toString(36).slice(2,9),
-  pole,inspector,
+  pole,inspector,inspectorUid:cloudAuth.currentUser.uid,
   insulatorId:$("insulatorSelect").value,
   date:new Date().toISOString(),
   damage:result.damage,
@@ -573,6 +574,7 @@ function renderInspection(root,r){
 
   if(r.image){div.querySelector("img").src=r.image;}else{div.querySelector("img").style.display='none';}
   div.querySelector(".deleteButton").onclick=()=>deleteRecord(r.id);
+  People.attach(div,r);
   root.appendChild(div);
 }
 

@@ -62,7 +62,7 @@ async function session(user){
  await Promise.all(['projects','v5-data'].map(moduleFile));
  await moduleFile('v5-ai');await moduleFile('v5-enhancements');
  readProjects();syncSelectors();await initStorage();renderProjects();V5.init();refreshDashboard();
- $('inspector').value=user.displayName||'';
+ People.init(user);
  setupViews();drawInbox();showTrash();
  if(cloudAuth.currentUser?.uid===user.uid)document.body.classList.remove('locked');
 }
@@ -282,6 +282,7 @@ function trashOperation(run){
 async function retain(kind,values,bundle=null){
  const time=Date.now();
  await trashOperation(store=>values.forEach(item=>store.put({key:kind+':'+item.id,kind,item,time,bundle,by:cloudAuth.currentUser.email})));
+ await People.beforeTrash(bundle?.rows|| (kind==='inspection'?values:[]));
 }
 async function showTrash(){
  const root=$('trashList');

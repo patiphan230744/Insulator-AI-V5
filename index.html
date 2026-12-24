@@ -23,7 +23,7 @@
 .leaflet-marker-icon.pin.leaflet-interactive{pointer-events:none}
 .pinArt{pointer-events:auto;display:block;position:relative;width:32px;height:32px}
 .pin .poleLabel,.pin .xy{background:#fffffff5;line-height:16px;box-shadow:0 1px 4px #122e5026}
-</style></head>
+</style><link rel="stylesheet" href="css/people.css?v=33"></head>
 <body class="locked">
 <section id="gate">
 <div class="entry">
@@ -49,8 +49,26 @@
 </div></section>
 <header><div class="line"><h1 class="identity"><i class="logo"></i> Insulator AI</h1>
 <button id="modeTag" onclick="go('settings');document.getElementById('aiMode').scrollIntoView({block:'center'})">○ โหมดทดลอง</button>
-<button id="bell" aria-label="การแจ้งเตือน" onclick="openInbox()"></button></div></header>
+<button id="profileOpen" aria-label="โปรไฟล์ของฉัน"></button><button id="bell" aria-label="การแจ้งเตือน" onclick="openInbox()"></button></div></header>
 <dialog id="inbox"><div class="line"><b>การแจ้งเตือนในเครื่อง</b><button onclick="this.closest('dialog').close()">ปิด</button></div><div id="events"></div><button class="btn light" id="readAll">อ่านทั้งหมด</button><button id="eraseEvents">ล้างการแจ้งเตือน</button></dialog>
+<dialog id="profileDialog">
+<div class="line"><h3>โปรไฟล์ของฉัน</h3><button type="button" onclick="this.closest('dialog').close()">ปิด</button></div>
+<form id="profileForm">
+<div class="personHead"><span id="avatarPreview"></span><div><strong id="accountName"></strong><div id="myCounts" class="note"></div></div></div>
+<label>รูปโปรไฟล์<input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<button id="removeAvatar" type="button">เอารูปออก</button>
+<label>ชื่อ–นามสกุล<input required maxlength="80" id="myName" autocomplete="name"></label>
+<label>ตำแหน่ง<input maxlength="80" id="myRole"></label>
+<label>หน่วยงาน<input maxlength="100" id="myOffice"></label>
+<p class="note">ผู้ได้รับสิทธิ์จะเห็นรูป ชื่อ ตำแหน่ง และหน่วยงานเมื่อคุณแชร์ผลตรวจ</p>
+<details><summary>ข้อมูลส่วนตัว · เก็บในเครื่องนี้</summary>
+<p id="myAccount" class="note"></p>
+<label>รหัสพนักงาน<input maxlength="40" id="staffCode"></label>
+<label>เบอร์โทรศัพท์<input type="tel" maxlength="30" id="myPhone"></label>
+</details>
+<div role="status" id="profileMessage" class="note"></div>
+<button class="btn">บันทึกโปรไฟล์</button>
+</form></dialog>
 <main>
 <div id="pageLinks" hidden><button type="button" id="pageBack">← ย้อนกลับ</button><button type="button" onclick="go('home')">กลับหน้าหลัก</button></div>
 <section id="home" class="page active">
@@ -129,6 +147,14 @@
 
 <section id="history" class="page">
 <h2>ประวัติการตรวจสอบ</h2>
+<div class="line tabs" id="ownership"><button id="mine" class="chosen">ประวัติของฉัน</button><button id="others">ประวัติของผู้อื่น</button></div>
+<div id="teamHistory" hidden>
+<div class="card">
+<div class="line tabs"><button id="byTime" class="chosen">ตรวจล่าสุด</button><button id="byPerson">รายชื่อผู้ตรวจ</button></div>
+<input type="search" id="peopleSearch" placeholder="ชื่อผู้ตรวจ หน่วยงาน โครงการ รหัสเสา หรือลูกถ้วย" aria-label="ค้นหาประวัติของผู้อื่น">
+<div class="line"><input type="date" id="peopleDate" aria-label="วันที่ตรวจ"><button id="peopleReset">ล้าง</button><button id="peopleReload">รีเฟรช</button></div>
+<div class="note" id="peopleStatus" role="status"></div></div>
+<div id="peopleList"></div></div><div id="personalHistory">
 <div class="card">
 <div id="historyControls"><div class="line tabs"><button id="newest">ประวัติล่าสุด</button><button id="grouped">แยกตามโครงการ</button></div>
 <div id="groupList" hidden></div>
@@ -139,10 +165,7 @@
 <button class="btn light" onclick="exportCSV()">📊 ส่งออก CSV จากตัวกรอง</button></div><p id="historySummary" class="note"></p>
 <div id="historyList">กำลังโหลดประวัติ</div>
 </div>
-<div class="card">
-<h3>พื้นที่ส่วนตัว</h3>
-<p class="note">ขณะนี้ยังแสดงข้อมูลที่เก็บในเครื่องเท่านั้น การแชร์โครงการระหว่างบัญชี Firebase ยังไม่ได้เปิดใช้</p>
-</div>
+<p class="note">เปิดรายละเอียดผลตรวจที่บันทึกด้วยบัญชีนี้เพื่อเลือกแชร์กับเจ้าหน้าที่ที่ได้รับสิทธิ์</p></div>
 </section>
 
 <section id="projectsPage" class="page"><h2>จัดการโครงการสำรวจ</h2><div class="card"><h3>สร้างโครงการใหม่</h3>
@@ -212,6 +235,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="js/core.js?v=project32"></script><script src="js/firebase.js?v=project32"></script>
-<script src="js/field.js?v=project32"></script></body>
+<script src="js/core.js?v=people33"></script><script src="js/firebase.js?v=project32"></script>
+<script src="js/people.js?v=33"></script><script src="js/field.js?v=people33"></script></body>
 </html>

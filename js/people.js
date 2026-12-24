@@ -1,0 +1,213 @@
+'use strict';
+const People=(()=>{
+ const el=id=>document.getElementById(id);
+ const node=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n};
+ const button=(text,action,cls='')=>{const b=node('button',text,cls);b.type='button';b.onclick=action;return b};
+ let notice='',user,me,key,photo='',list=[],profiles=new Map(),mode='time',selected='',generation=0,shared=new Set();
+ const server={source:'server'};
+ const reports=()=>cloudDb.collection('surveyReports');
+ const profile=()=>cloudDb.collection('surveyProfiles').doc(user.uid);
+ const doc=r=>reports().doc(user.uid+'_'+r.id);
+ const publicFields=()=>({name:me.name,office:me.office,role:me.role,avatar:me.avatar});
+ const avatar=p=>{
+  const a=node('span',(p.name||'ผ').slice(0,1),'portrait');
+  if(p.avatar?.startsWith('data:image/jpeg;base64,')){const img=node('img');img.alt='';img.src=p.avatar;a.replaceChildren(img)}
+  return a;
+ };
+ function identity(p,detail){
+  const wrap=node('span','','personHead'),info=node('span');
+  info.append(node('strong',p.name),node('small',[p.role,p.office].filter(Boolean).join(' · ')));
+  if(detail)info.append(node('small',detail));
+  wrap.append(avatar(p),info);return wrap;
+ }
+ async function thumbnail(src,size){
+  if(!src)return '';
+  const img=new Image();img.src=src;await img.decode();
+  const scale=Math.min(1,size/Math.max(img.naturalWidth,img.naturalHeight));
+  const canvas=node('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+  const data=canvas.toDataURL('image/jpeg',0.74);
+  if(data.length>450000)throw Error('photo');return data;
+ }
+ function apply(){
+  el('profileOpen').replaceChildren(avatar(me));
+  el('inspector').readOnly=true;el('inspector').value=me.name;
+  el('inspector').placeholder='แตะเพื่อตั้งชื่อในโปรไฟล์';
+ }
+ function open(){
+  const own=records.filter(r=>r.inspectorUid===user.uid&&visibleRecord(r));
+  el('accountName').textContent=me.name||'ตั้งชื่อผู้ตรวจสอบ';
+  el('myCounts').textContent=new Set(own.map(r=>r.projectId)).size+' โครงการ · '+new Set(own.map(r=>r.projectId+'/'+r.pole)).size+' เสา · '+own.length+' ครั้ง · พบความเสียหาย '+own.filter(r=>r.damage>0).length+' ครั้ง';
+  el('myAccount').textContent=user.email+' · '+(user.emailVerified?'ยืนยันแล้ว':'ยังไม่ยืนยัน');
+  for(const [id,v] of Object.entries({myName:me.name,myRole:me.role,myOffice:me.office,staffCode:me.staff,myPhone:me.phone}))el(id).value=v||'';
+  photo=me.avatar;el('avatarPreview').replaceChildren(avatar(me));el('avatarFile').value='';
+  el('profileMessage').textContent='';el('profileDialog').showModal();
+ }
+ function init(u){
+  user=u;key='surveyProfile:'+u.uid;
+  me={name:u.displayName||'',role:'',office:'',avatar:'',staff:'',phone:''};
+  try{Object.assign(me,JSON.parse(localStorage.getItem(key)||'{}'));shared=new Set(JSON.parse(localStorage.getItem(key+':shared')||'[]'))}catch{}
+  apply();
+  // Recover the owner's sharing state on a different browser without importing other accounts' private data.
+  syncOwner().catch(()=>{});
+  el('profileOpen').onclick=el('inspector').onclick=open;
+  el('removeAvatar').onclick=()=>{photo='';el('avatarFile').value='';el('avatarPreview').replaceChildren(avatar({...me,avatar:''}))};
+  el('avatarFile').onchange=async e=>{
+   const file=e.target.files[0];if(!file)return;
+   const url=URL.createObjectURL(file);
+   try{photo=await thumbnail(url,140);el('avatarPreview').replaceChildren(avatar({...me,avatar:photo}))}
+   catch{el('profileMessage').textContent='อ่านภาพไม่ได้ กรุณาเลือกภาพใหม่'}
+   finally{URL.revokeObjectURL(url)}
+  };
+  el('profileForm').onsubmit=async e=>{
+   e.preventDefault();const name=el('myName').value.trim();
+   if(!name){el('profileMessage').textContent='กรุณาระบุชื่อ';return}
+   const updated={name,avatar:photo,role:el('myRole').value.trim(),office:el('myOffice').value.trim(),staff:el('staffCode').value.trim(),phone:el('myPhone').value.trim()};
+   try{localStorage.setItem(key,JSON.stringify(updated))}catch{el('profileMessage').textContent='บันทึกไม่ได้ กรุณาตรวจพื้นที่ในเครื่อง';return}
+   me=updated;apply();el('profileDialog').close();
+   if(shared.size)try{await allowed();await profile().set(publicFields())}catch{alert('บันทึกในเครื่องแล้ว แต่ยังอัปเดตโปรไฟล์ที่แชร์ไม่ได้')}
+  };
+  el('mine').onclick=()=>tab(false);el('others').onclick=()=>tab(true);
+  el('byTime').onclick=()=>view('time');el('byPerson').onclick=()=>view('person');
+  el('peopleSearch').oninput=el('peopleDate').onchange=()=>{selected='';render()};
+  el('peopleReset').onclick=()=>{el('peopleSearch').value=el('peopleDate').value=selected='';render()};
+  el('peopleReload').onclick=reload;
+ }
+ function tab(other){
+  el('teamHistory').hidden=!other;el('personalHistory').hidden=other;
+  el('others').classList.toggle('chosen',other);el('mine').classList.toggle('chosen',!other);
+  if(other)reload();else{generation++;list=[];profiles.clear();el('peopleList').replaceChildren();showHistory()}
+ }
+ async function syncOwner(){
+  await allowed();
+  const [rows,saved]=await Promise.all([reports().where('uid','==',user.uid).get(server),profile().get(server)]);
+  shared=new Set(rows.docs.map(d=>d.data().id));remember();
+  if(saved.exists&&!localStorage.getItem(key)&&!el('profileDialog').open){
+   const {name,role,office,avatar}=saved.data();
+   me={...me,name,role,office,avatar};apply();
+  }
+ }
+ async function allowed(){
+  if(!cloudDb||!user.emailVerified||cloudAuth.currentUser?.uid!==user.uid)throw Error('blocked');
+  const grant=await cloudDb.collection('surveyMembers').doc(user.uid).get(server);
+  if(!grant.exists||grant.data().active!==true)throw Error('blocked');
+ }
+ function reason(e){
+  if(e.message==='photo')return 'รูปใหญ่เกินไป กรุณาแชร์โดยไม่แนบภาพ';
+  if(e.message==='blocked'||e.code==='permission-denied')return 'ยังไม่มีสิทธิ์ดูหรือแชร์ประวัติ กรุณาติดต่อผู้ดูแลโครงการ';
+  return 'เชื่อมต่อข้อมูลที่แชร์ไม่ได้ กรุณาลองอีกครั้ง';
+ }
+ function remember(){localStorage.setItem(key+':shared',JSON.stringify([...shared]))}
+ async function revoke(rows){
+  for(let i=0;i<rows.length;i+=400){
+   const batch=cloudDb.batch();
+   const part=rows.slice(i,i+400);
+   for(const r of part)batch.delete(doc(r));
+   await batch.commit();
+   for(const r of part)shared.delete(r.id);
+   remember();
+  }
+  if(!shared.size){
+   try{
+    const remaining=await reports().where('uid','==',user.uid).limit(1).get(server);
+    if(remaining.empty)await profile().delete();
+   }catch{}
+  }
+ }
+ async function beforeTrash(rows){
+  const sent=rows.filter(r=>r.inspectorUid===user.uid&&shared.has(r.id));
+  if(!sent.length)return;
+  try{await revoke(sent)}catch(e){alert('ยังหยุดแชร์ไม่ได้ กรุณาเชื่อมต่ออินเทอร์เน็ตก่อนลบ');throw e}
+ }
+ function attach(box,r){
+  if(!r.inspectorUid||r.inspectorUid!==user.uid){
+   box.append(node('p','รายการเดิมไม่ได้ผูกกับบัญชีผู้ตรวจ จึงไม่เปิดแชร์','note'));return;
+  }
+  const bio=button('',open,'personLink');bio.append(identity(me,'โปรไฟล์ของฉัน'));box.prepend(bio);
+  const details=node('details'),status=node('p','','note');
+  details.append(node('summary','แชร์กับเจ้าหน้าที่ที่ได้รับสิทธิ์'));
+  
+  function option(label){
+   const l=node('label','','shareOption'),input=node('input');input.type='checkbox';
+   l.append(input,document.createTextNode(label));details.append(l);return input;
+  }
+  const image=r.image?option('แนบภาพผลตรวจ'):null;
+  const point=hasPoleGPS(r.gps)?option('แนบพิกัดเสา'):null;
+  const send=button('แชร์ผลตรวจ',async()=>{
+   if(!me.name){open();return}
+   if(!confirm('แชร์โปรไฟล์ ชื่อโครงการ รหัสเสาและลูกถ้วย วันเวลา และผลตรวจกับเจ้าหน้าที่ที่ได้รับสิทธิ์หรือไม่?'))return;
+   send.disabled=true;stop.disabled=true;
+   const previouslyShared=shared.has(r.id);
+   try{
+    await allowed();
+    const data={uid:user.uid,id:r.id,project:projectName(r.projectId),pole:r.pole,unit:r.insulatorId||'',date:r.date,damage:r.damage,dirt:r.dirt,percent:r.percent,demo:!!r.demo,
+     image:image?.checked?await thumbnail(r.image,800):'',lat:point?.checked?Number(r.gps.lat):null,lng:point?.checked?Number(r.gps.lng):null};
+    if(!records.some(x=>x.id===r.id)||!projectExists(r.projectId))throw Error('missing');
+    shared.add(r.id);remember();
+    const batch=cloudDb.batch();batch.set(profile(),publicFields());batch.set(doc(r),data);await batch.commit();
+    status.textContent='แชร์แล้ว';stop.hidden=false;send.textContent='อัปเดตการแชร์';
+   }catch(e){if(!previouslyShared){shared.delete(r.id);try{remember()}catch{}}status.textContent=reason(e)}
+   finally{send.disabled=false;stop.disabled=false}
+  },'btn');
+  const stop=button('หยุดแชร์',async()=>{
+   try{await revoke([r]);stop.hidden=true;send.textContent='แชร์ผลตรวจ';status.textContent='หยุดแชร์แล้ว'}
+   catch(e){status.textContent=reason(e)}
+  },'btn light');
+  stop.hidden=!shared.has(r.id);
+  if(!stop.hidden){send.textContent='อัปเดตการแชร์';status.textContent='เลือกภาพและพิกัดใหม่ก่อนอัปเดต'}
+  details.append(send,stop,status);box.querySelector('.deleteButton').before(details);
+ }
+ async function reload(){
+  const token=++generation;list=[];profiles.clear();selected='';el('peopleList').replaceChildren();
+  notice='กำลังโหลดประวัติที่แชร์…';el('peopleStatus').textContent=notice;
+  try{
+   await allowed();
+   const [p,r]=await Promise.all([cloudDb.collection('surveyProfiles').get(server),reports().orderBy('date','desc').get(server)]);
+   if(token!==generation)return;
+   profiles=new Map(p.docs.map(d=>[d.id,d.data()]));
+   list=r.docs.map(d=>d.data()).filter(x=>x.uid!==user.uid&&profiles.has(x.uid));
+   notice='';render();
+  }catch(e){if(token===generation){notice=reason(e);el('peopleStatus').textContent=notice}}
+ }
+ function view(m){
+  selected='';mode=m;el('byTime').classList.toggle('chosen',m==='time');el('byPerson').classList.toggle('chosen',m==='person');render();
+ }
+ const day=s=>{const d=new Date(s);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+ function render(){
+  const root=el('peopleList');root.replaceChildren();
+  if(notice){el('peopleStatus').textContent=notice;return}
+  const q=el('peopleSearch').value.trim().toLowerCase(),date=el('peopleDate').value;
+  const matches=list.filter(r=>{
+   const p=profiles.get(r.uid);
+   return (!selected||r.uid===selected)&&(!date||day(r.date)===date)&&[p.name,p.office,p.role,r.project,r.pole,r.unit,day(r.date)].join(' ').toLowerCase().includes(q);
+  });
+  const groups=new Set(matches.map(r=>r.uid));
+  el('peopleStatus').textContent=matches.length?groups.size+' ผู้ตรวจ · '+matches.length+' รายการที่แชร์':'ไม่พบผลตรวจที่แชร์ตรงกับรายการนี้';
+  if(selected){
+   const all=list.filter(r=>r.uid===selected),card=node('div','','card');
+   card.append(button('← ย้อนกลับ',()=>{selected='';render()}),identity(profiles.get(selected),'แชร์ทั้งหมด '+all.length+' ครั้ง · พบความเสียหาย '+all.filter(r=>r.damage>0).length+' ครั้ง'));
+   root.append(card);
+  }
+  function bio(uid,detail){
+   const b=button('',()=>{selected=uid;render();window.scrollTo(0,0)},'personLink');b.append(identity(profiles.get(uid),detail));return b;
+  }
+  if(mode==='person'&&!selected){
+   for(const uid of groups){
+    const rows=matches.filter(r=>r.uid===uid),card=node('div','','card');
+    card.append(bio(uid,rows.length+' ครั้ง · ล่าสุด '+dateText(rows[0].date)));root.append(card);
+   }
+   return;
+  }
+  for(const r of matches){
+   const card=node('article','','card');
+   if(!selected)card.append(bio(r.uid,dateText(r.date)));else card.append(node('small',dateText(r.date)));
+   card.append(node('h3',r.project),node('div','เสา '+r.pole+' · ลูกถ้วย '+r.unit),node('p',(r.demo?'ผลจำลอง · ':'')+'เสียหาย '+r.damage+'/5 · คราบ '+r.dirt+'/3 · พื้นที่ '+r.percent+'%','note'));
+   if(r.image?.startsWith('data:image/jpeg;base64,')){const img=node('img','','sharedPhoto');img.alt='ภาพผลตรวจ';img.loading='lazy';img.src=r.image;card.append(img)}
+   if(isValidCoordinate(r.lat,r.lng)){
+    const a=node('a','ดูตำแหน่งบนแผนที่');a.href='https://www.google.com/maps/search/?api=1&query='+r.lat+','+r.lng;a.target='_blank';a.rel='noopener noreferrer';card.append(a);
+   }
+   root.append(card);
+  }
+ }
+ return {init,open,name:()=>me.name,attach,beforeTrash,revisit:()=>{if(!el('teamHistory').hidden)reload()}};
+})();
