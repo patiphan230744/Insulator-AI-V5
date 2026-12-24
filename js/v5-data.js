@@ -77,6 +77,7 @@
   const list=old?poles.map(p=>p===old?next:p):[...poles,next];
   localStorage.setItem(KEY,JSON.stringify(list));
   poles=list;
+  PrivateSync.changed();
   if(activeProjectId===pid && key(pid,el('pole').value)===key(pid,pole)){
    cancelFix();
    gps={...point};
@@ -97,7 +98,7 @@
   // Unit count changes do not erase inspection histories for retired insulators.
   if(existing)Object.assign(existing,value);else poles.push(value);
   try{persist();}catch(e){if(!silent)alert('บันทึกข้อมูลเสาไม่ได้: '+e.message);return false;}
-  refreshExisting();renderPoleList();if(!silent)alert('บันทึกข้อมูลเสา '+pole+' จำนวน '+units+' ลูกสำเร็จ (ในเครื่อง)');return true;
+  PrivateSync.changed();refreshExisting();renderPoleList();if(!silent)alert('บันทึกข้อมูลเสา '+pole+' จำนวน '+units+' ลูกสำเร็จ (ในเครื่อง)');return true;
  }
  function afterInspection(r){
   let p=lookup(r.projectId,r.pole);
@@ -245,8 +246,10 @@
   let n=0;for(const p of incoming){if(!projectExists(p.projectId)||!p.pole||!getNumber(p.units))continue;
    const local=lookup(p.projectId,p.pole);
    if(!local){poles.push(p);n++;}
-   else if(hasPoleGPS(p.gps) && Date.parse(p.pinEditedAt)>(Date.parse(local.pinEditedAt)||0)){
-    local.gps=p.gps;local.pinEditedAt=p.pinEditedAt;n++;
+   else if(PrivateSync.newer(p,local)){
+    const prior=local.gps;Object.assign(local,p);
+    if(!hasPoleGPS(p.gps)&&hasPoleGPS(prior))local.gps=prior;
+    n++;
    }}
   if(n){persist();refreshExisting();renderPoleList();}return n;
  }
@@ -257,7 +260,7 @@
   const oldChoose=chooseProject;chooseProject=function(id){const changed=activeProjectId!==id;oldChoose(id);if(changed){el('pole').value='';el('units').value='';clearGPS();}refreshExisting();updateInsulatorOptions();renderPoleList();};
   const oldGo=go;go=function(id){oldGo(id);if(id==='scan'){refreshExisting();updateInsulatorOptions();}if(id==='projectsPage')renderPoleList();};
   const oldCreate=createProject;createProject=function(){oldCreate();refreshExisting();renderPoleList();};
-  const oldDownload=cloudDownload;cloudDownload=async function(){await oldDownload();refreshExisting();renderPoleList();};
+
  }
  window.V5={init,projectPins,replacePins,refreshPins,movePin,resetInspectionDraft,nextInsulator,nextPole,afterInspection,mapSummaries,savePole,onPoleInput,chooseExistingPole,updateInsulatorOptions,openPole,renderPoleList,cloudPoleItems,importCloudPoles,projectStats};
 })();

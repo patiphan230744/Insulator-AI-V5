@@ -433,6 +433,7 @@ async function saveResult(){
  try{
   await writeRecord(record);
   window.V5.afterInspection(record);
+  PrivateSync.changed();
   notifyLocal((record.demo?"ผลจำลอง · ":"ผลตรวจ · ")+record.pole+" / "+record.insulatorId+" ระดับ "+record.damage);
   message("saveStatus","✅ บันทึกและตรวจสอบข้อมูลสำเร็จ","good");
   const actions=$("v5SavedActions");
@@ -572,7 +573,11 @@ function renderInspection(root,r){
    <button class="btn light deleteButton">ลบรายการนี้</button>
   `;
 
-  if(r.image){div.querySelector("img").src=r.image;}else{div.querySelector("img").style.display='none';}
+  if(r.image){div.querySelector("img").src=r.image;}else{
+   const note=document.createElement('p');note.className='note';
+   note.textContent='ยังไม่มีรูปสำหรับรายการนี้ เปิดเว็บจากเบราว์เซอร์เดิมที่มีภาพด้วยบัญชีเดียวกันเพื่อซิงก์รูป';
+   div.querySelector("img").replaceWith(note);
+  }
   div.querySelector(".deleteButton").onclick=()=>deleteRecord(r.id);
   People.attach(div,r);
   root.appendChild(div);
@@ -583,6 +588,7 @@ async function deleteRecord(id){
  try{await retain('inspection',records.filter(r=>r.id===id))}catch{return alert('สำรองไม่ได้ จึงยกเลิกการลบ')}
 
  try{
+  PrivateSync.markRemoved([{id}]);
   if(storageMode==="indexeddb"){
    await idbDelete(id);
    records=await idbGetAll();
@@ -594,6 +600,7 @@ async function deleteRecord(id){
    throw new Error("ไม่มีพื้นที่จัดเก็บ");
   }
   updateCount();
+  PrivateSync.changed();
   showHistory();
  }catch(e){
   alert("ลบไม่สำเร็จ: "+e.message);
@@ -828,6 +835,7 @@ async function clearAll(){
  if(!confirm("ย้ายประวัติทั้งหมดไปถังขยะในเครื่อง 30 วัน?"))return;
  try{await retain('inspection',records)}catch{return alert('สำรองไม่ได้ จึงยกเลิกการลบ')}
  try{
+  PrivateSync.markRemoved(records);
   if(storageMode==="indexeddb"){
    await idbClear();
    records=await idbGetAll();
@@ -838,6 +846,7 @@ async function clearAll(){
    throw new Error("ไม่มีระบบจัดเก็บ");
   }
   updateCount();
+  PrivateSync.changed();
   refreshDashboard();showTrash();alert("ย้ายไปถังขยะแล้ว");
  }catch(e){
   alert("ลบข้อมูลไม่สำเร็จ: "+e.message);

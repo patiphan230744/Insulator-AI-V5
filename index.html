@@ -75,7 +75,7 @@
 <div class="line"><h2>ภาพรวมงานสำรวจ</h2><select id="period" aria-label="ช่วงเวลา" onchange="refreshDashboard()"><option value="all">ทั้งหมด</option><option value="today">วันนี้</option><option value="month">เดือนนี้</option></select></div>
 <button class="line projectPick" onclick="go('projectsPage')"><span id="activeProjectLabel"></span><strong>จัดการ ›</strong></button>
 <div class="stats"><div><b id="projectTotal"></b>โครงการทั้งหมด</div><div><b id="inspectionTotal"></b>ลูกถ้วยที่ตรวจ</div><div><b id="damaged"></b>พบความเสียหาย</div><div><b id="criticalTotal"></b>ระดับ 4–5</div></div>
-<p class="note" id="basis"></p>
+<p class="note" id="basis"></p><p class="note" id="syncHome" role="status"></p>
 <div class="actions"><button class="btn" onclick="go('scan');step(0)">เริ่มตรวจสอบลูกถ้วย</button><button class="btn light" onclick="go('scan');step(1)">ตรวจด่วน</button></div>
 <div class="line"><h3>ผลตรวจล่าสุด</h3><button onclick="go('history')">ดูทั้งหมด ›</button></div>
 <div id="recent"></div>
@@ -125,7 +125,7 @@
 <button id="saveBtn" class="btn" onclick="saveResult()">💾 บันทึกผลการตรวจสอบ</button>
 <div id="saveStatus"></div>
 </div>
-<div id="v5SavedActions" class="card saved-actions" style="display:none" aria-live="polite"><h3>✅ บันทึกผลสำเร็จ</h3><p id="v5SavedSummary"></p><button class="btn" onclick="V5.nextInsulator()">ลูกถ้วยถัดไป (เสาเดิม)</button><button class="btn light" onclick="V5.nextPole()">ตรวจเสาถัดไป</button><button class="btn light" onclick="go('history')">🕒 ดูประวัติ</button></div>
+<div id="v5SavedActions" class="card saved-actions" style="display:none" aria-live="polite"><h3>✅ บันทึกผลสำเร็จ</h3><p id="v5SavedSummary"></p><p class="note" id="syncSaved" role="status"></p><button class="btn" onclick="V5.nextInsulator()">ลูกถ้วยถัดไป (เสาเดิม)</button><button class="btn light" onclick="V5.nextPole()">ตรวจเสาถัดไป</button><button class="btn light" onclick="go('history')">🕒 ดูประวัติ</button></div>
 </div>
 </section>
 
@@ -146,7 +146,7 @@
 </section>
 
 <section id="history" class="page">
-<h2>ประวัติการตรวจสอบ</h2>
+<h2>ประวัติการตรวจสอบ</h2><p class="note" id="syncHistory" role="status"></p>
 <div class="line tabs" id="ownership"><button id="mine" class="chosen">ประวัติของฉัน</button><button id="others">ประวัติของผู้อื่น</button></div>
 <div id="teamHistory" hidden>
 <div class="card">
@@ -209,10 +209,10 @@
 <p id="cloudUser" class="note"></p>
 <button class="btn light" onclick="cloudCheck()">🔎 ตรวจสอบข้อมูลที่อยู่บน Firebase จริง</button>
 <div id="cloudVerify" class="msg info" style="display:none" aria-live="polite"></div>
-<button class="btn" onclick="cloudUpload()">☁️ ส่งสำเนาข้อมูลในเครื่องขึ้น Cloud</button>
-<button class="btn light" onclick="cloudDownload()">⬇️ ดึงข้อมูล Cloud มาเพิ่มในเครื่อง</button>
+<button class="btn" onclick="cloudDownload()">ซิงก์อีกครั้ง</button>
 <button class="btn light" onclick="cloudSignOut()">ออกจากระบบ</button>
-<p class="note">การซิงก์เป็นแบบกดเอง ไม่ลบข้อมูลเก่าในเครื่อง และยังไม่แชร์ระหว่างผู้ใช้ รูปภาพขนาดใหญ่ยังเก็บในเครื่องเท่านั้น; Cloud จะเก็บข้อมูลสำรวจ พิกัด โครงการ และผล AI จำลอง โดยไม่ส่งภาพ</p>
+<p class="note">เมื่อเข้าสู่ระบบ แอปจะรับและสำรองโครงการ เสา และผลตรวจรวมภาพที่บันทึกไว้ในบัญชีส่วนตัว เมื่อออฟไลน์ ข้อมูลจะรอส่งจากเครื่องนี้เมื่อเปิดเว็บและมีอินเทอร์เน็ต การซิงก์ไม่แชร์ผลให้บัญชีอื่น</p>
+<p class="note">ผลตรวจเก่าที่ไม่มีภาพใน Cloud ให้เปิดเว็บในเบราว์เซอร์เดิมที่มีรูปเพื่อเติมภาพ การย้ายไปถังขยะมีผลในเครื่องนี้ สำเนาเดิมบน Cloud ยังอยู่</p>
 </div>
 </div>
 <div class="card">
@@ -235,6 +235,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="js/core.js?v=consent36"></script><script src="js/firebase.js?v=project32"></script>
-<script src="js/people.js?v=verified37"></script><script src="js/field.js?v=people33"></script></body>
+<script src="js/core.js?v=cloud38"></script><script src="js/firebase.js?v=cloud38"></script><script src="js/private-sync.js?v=cloud38"></script>
+<script src="js/people.js?v=verified37"></script><script src="js/field.js?v=cloud38"></script></body>
 </html>

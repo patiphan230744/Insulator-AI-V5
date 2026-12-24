@@ -32,6 +32,7 @@ function createProject(){
  const p={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),name,office,prefix,description:$('pDesc').value.trim(),createdAt:new Date().toISOString()};
  projects.push(p);activeProjectId=p.id;
  try{storeProjects()}catch(e){projects.pop();activeProjectId=oldActive;alert('บันทึกโครงการไม่ได้: '+e.message);return}
+ PrivateSync.changed();
  $('pName').value='';$('pDesc').value='';
  $('pole').value='';$('units').value='';clearGPS();
  syncSelectors();renderProjects();refreshDashboard();
@@ -94,6 +95,7 @@ async function changeSurvey(project,bundle,restore){
   storeProjects();V5.replacePins(id,oldPins);throw e;
  }
  records=next.sort(newestFirst);
+ PrivateSync.changed();
  if(!restore&&oldActive===id){
   V5.resetInspectionDraft();
   $('pole').value=$('units').value=$('remarks').value='';

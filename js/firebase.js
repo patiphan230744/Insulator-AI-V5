@@ -22,7 +22,7 @@ function cloudInit(){
    $('authForm').style.display=user?'none':'block';
    $('cloudActions').style.display=user?'block':'none';
    $('cloudUser').textContent=user?'บัญชี: '+user.email:' ';
-   cloudNotice(user?'เข้าสู่ระบบแล้ว — กรุณากดตรวจสอบข้อมูลบน Firebase เพื่อยืนยันการเชื่อมต่อ Firestore':'ยังไม่ได้เข้าสู่ระบบ',user?'good':'info');
+   cloudNotice(user?'เข้าสู่ระบบแล้ว · เตรียมซิงก์บัญชีส่วนตัว':'ยังไม่ได้เข้าสู่ระบบ',user?'good':'info');
    message('cloudConfigHint',user?'Firebase Authentication: ลงชื่อเข้าใช้แล้ว ('+FIREBASE_CONFIG.projectId+')':'ตั้งค่า Firebase แล้ว แต่ยังไม่ได้ลงชื่อเข้าใช้','info');
    const verify=$('cloudVerify');verify.style.display='none';verify.textContent='';
   });
@@ -49,7 +49,7 @@ async function cloudCheck(){
    'ประวัติบน Cloud: '+rs.size+'\n'+
    'โครงการในเครื่อง (ไม่รวม legacy): '+projects.filter(p=>p.id!=='legacy').length+'\n'+
    'ประวัติในเครื่อง: '+records.length+'\n'+
-   'หมายเหตุ: ระบบ V4 นี้ยังส่งข้อมูลขึ้น Cloud เมื่อกดปุ่มซิงก์เท่านั้น และไม่อัปโหลดรูปภาพ',
+   'รายการที่มีภาพบน Cloud: '+rs.docs.filter(d=>!!d.data().image).length,
    'good');
  }catch(e){message('cloudVerify','❌ ยังตรวจสอบ Firestore บนเซิร์ฟเวอร์ไม่ได้: '+e.message+'\nตรวจสอบอินเทอร์เน็ต บัญชี และ Firestore Rules','bad')}
  finally{cloudBusy=false}
@@ -71,57 +71,4 @@ function cloudBase(){
  if(!u||!cloudDb)throw Error('กรุณาเข้าสู่ระบบ Firebase ก่อน');
  return cloudDb.collection('users').doc(u.uid);
 }
-function cloudRecord(r){
- // Do not upload image data: Firestore document max size is 1 MiB.
- const {image,...rest}=r;
- return JSON.parse(JSON.stringify({...rest,imageInCloud:false,cloudUpdatedAt:new Date().toISOString()}));
-}
-async function cloudUpload(){
- if(projectBusy)return;
- if(cloudBusy)return;
- cloudBusy=true;
- try{
-  const base=cloudBase();cloudNotice('กำลังส่งข้อมูลสำรวจและโครงการ...');
-  const ps=projects.filter(p=>p.id!=='legacy');
-  // Sequential batches keep under the Firestore 500 writes/batch ceiling.
-  const items=[...ps.map(p=>({col:'projects',id:p.id,data:p})),...records.filter(visibleRecord).map(r=>({col:'inspections',id:r.id,data:cloudRecord(r)})),...window.V5.cloudPoleItems()];
-  for(let i=0;i<items.length;i+=400){
-   const batch=cloudDb.batch();
-   for(const item of items.slice(i,i+400))batch.set(base.collection(item.col).doc(item.id),item.data);
-   await batch.commit();
-  }
-  cloudNotice('ส่งขึ้น Firestore สำเร็จ '+ps.length+' โครงการ, '+records.length+' รายการ และ '+window.V5.cloudPoleItems().length+' เสา (ไม่รวมภาพ) — กดตรวจสอบข้อมูลบน Firebase เพื่อยืนยันจำนวนบนเซิร์ฟเวอร์','good');
- }catch(e){cloudNotice('อัปโหลดไม่สำเร็จ: '+e.message,'bad')}
- finally{cloudBusy=false}
-}
-async function cloudDownload(){
- if(projectBusy)return;
- if(cloudBusy)return;
- cloudBusy=true;
- try{
-  if(storageMode==='none')throw Error('เบราว์เซอร์ไม่รองรับการจัดเก็บในเครื่อง');
-  const base=cloudBase();cloudNotice('กำลังดึงรายการจาก Cloud...');
-  const [pSnap,rSnap,polesSnap]=await Promise.all([base.collection('projects').get(),base.collection('inspections').get(),base.collection('poles').get()]);
-  const removed=await deletedSurveyIds();
-  const incomingProjects=pSnap.docs.map(d=>d.data()).filter(p=>p.id&&p.id!=='legacy'&&p.name&&p.office);
-  const newPs=incomingProjects.filter(p=>!removed.has(p.id)&&!projects.some(local=>local.id===p.id));
-  const imported=rSnap.docs.map(d=>d.data()).filter(r=>r.id&&r.pole&&r.date);
-  const newRs=imported.filter(r=>!removed.has(r.projectId)&&!records.some(local=>local.id===r.id));
-  // Preserve local content, especially photographs.
-  for(const r of newRs){
-   const next={...r,image:r.image||'',imageInCloud:false};
-   if(storageMode==='indexeddb')await idbPut(next);
-   else{
-    const array=getFallback();array.push(next);
-    localStorage.setItem(FALLBACK,JSON.stringify(array));
-   }
-  }
-  if(storageMode==='indexeddb')records=await idbGetAll();else records=getFallback();
-  records.sort((a,b)=>new Date(b.date)-new Date(a.date));
-  projects.push(...newPs);storeProjects();syncSelectors();refreshDashboard();updateCount();renderProjects();
-  const addedPoles=window.V5.importCloudPoles(polesSnap.docs.map(d=>d.data()));
-  cloudNotice('ดาวน์โหลดเพิ่ม '+newPs.length+' โครงการ, '+newRs.length+' รายการ และ '+addedPoles+' เสา (ภาพไม่รวมอยู่ใน Cloud)','good');
- }catch(e){cloudNotice('ดาวน์โหลดไม่สำเร็จ: '+e.message,'bad')}
- finally{cloudBusy=false}
-}
-
+function cloudDownload(){PrivateSync.retry()}

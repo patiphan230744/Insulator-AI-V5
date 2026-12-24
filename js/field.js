@@ -43,13 +43,13 @@ $('resend').onclick=async()=>{try{await cloudAuth.currentUser.sendEmailVerificat
 $('verified').onclick=async()=>{try{await cloudAuth.currentUser.reload();if(cloudAuth.currentUser.emailVerified)location.reload();else feedback('ยังไม่ได้ยืนยัน กรุณาตรวจอีเมล')}catch(e){feedback(e)}};
 function moduleFile(name){
  return new Promise((resolve,reject)=>{
-  const s=document.createElement('script');s.src='js/'+name+'.js?v=project32';s.onload=resolve;
+  const s=document.createElement('script');s.src='js/'+name+'.js?v=cloud38';s.onload=resolve;
   s.onerror=()=>reject(new Error('โหลดส่วนประกอบไม่สำเร็จ กรุณารีเฟรช'));document.body.append(s);
  });
 }
 async function session(user){
  if(accountSuffix){
-  if(!user||accountSuffix!==':'+user.uid){document.body.classList.add('locked');location.reload()}
+  if(!user||accountSuffix!==':'+user.uid){PrivateSync.stop();document.body.classList.add('locked');location.reload()}
   return;
  }
  $('verify').hidden=!user;$('access').hidden=!!user;
@@ -64,7 +64,7 @@ async function session(user){
  readProjects();syncSelectors();await initStorage();renderProjects();V5.init();refreshDashboard();
  People.init(user);
  setupViews();drawInbox();showTrash();
- if(cloudAuth.currentUser?.uid===user.uid)document.body.classList.remove('locked');
+ if(cloudAuth.currentUser?.uid===user.uid){document.body.classList.remove('locked');PrivateSync.start(user)}
 }
 function setMode(cfg,state){
  const t=$('modeTag');
@@ -296,6 +296,11 @@ async function showTrash(){
      if(Date.now()-rec.time>=30*86400000)store.delete(rec.key);else active.push(rec);
     }
     try{if(deleted.size)localStorage.setItem(DELETED_KEY,JSON.stringify([...deleted]))}catch(e){console.warn('Cannot persist removed project IDs',e)}
+    try{
+     const known=new Set(records.map(r=>r.id));
+     const deletedRows=req.result.filter(r=>r.kind==='inspection'&&!known.has(r.item.id)).map(r=>r.item);
+     if(deletedRows.length)PrivateSync.markRemoved(deletedRows);
+    }catch(e){console.warn('Cannot persist hidden inspections',e)}
     done(active);
    };
   });
@@ -311,8 +316,9 @@ async function showTrash(){
      }else if(!records.some(r=>r.id===item.id)){
       if(item.projectId&&!isLegacyProjectLike(item.projectId)&&!projects.some(p=>p.id===item.projectId))return alert('กรุณากู้คืนโครงการก่อน');
       await writeRecord(item);
+      PrivateSync.markRemoved([item],true);
      }
-     await trashOperation(s=>s.delete(key));refreshSurveyViews();showTrash();
+     await trashOperation(s=>s.delete(key));PrivateSync.changed();refreshSurveyViews();showTrash();
     }catch(e){alert('กู้คืนไม่สำเร็จ '+e.message)}
    };
    row.append(button);root.append(row);
