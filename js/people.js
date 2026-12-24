@@ -128,13 +128,101 @@ const People=(()=>{
   el('inspector').placeholder='แตะเพื่อตั้งชื่อในโปรไฟล์';
  }
  // records is the signed-in account's private store. Older rows predate inspectorUid.
- // Count these locally without assigning an inspector or changing sharing eligibility.
+ // A one-time snapshot, never a standing permission for future inspections.
+ let bulkBusy=false;
+ const mine=r=>!r.inspectorUid||r.inspectorUid===user.uid;
+ const ownRows=()=>records.filter(r=>mine(r)&&visibleRecord(r));
+ function showSharedCount(){
+  el('sharedTotal').textContent='แชร์อยู่ '+shared.size+' รายการ';
+  el('stopAll').hidden=!shared.size;
+ }
+ function reportData(r,image,gps){
+  return {audience:'verified',shared:true,consentId:r.id,uid:user.uid,id:r.id,
+   project:projectName(r.projectId),pole:r.pole,unit:r.insulatorId||'',date:r.date,
+   damage:r.damage,dirt:r.dirt,percent:r.percent,demo:!!r.demo||r.modelVersion==='DEMO',
+   image,lat:gps?Number(r.gps.lat):null,lng:gps?Number(r.gps.lng):null};
+ }
+ async function bulk(remove){
+  if(bulkBusy||!current())return;
+  const notify=text=>el('bulkStatus').textContent=text;
+  if(!navigator.onLine)return notify('กรุณาออนไลน์ก่อนเปลี่ยนการแชร์');
+  if(!remove&&!me.name.trim())return notify('กรุณาบันทึกชื่อในโปรไฟล์ก่อน');
+  const photos=el('allImages').checked,points=el('allPoints').checked;
+  bulkBusy=true;
+  const controls=['shareAll','stopAll','allImages','allPoints'].map(el);
+  controls.forEach(b=>b.disabled=true);
+  let done=0;
+  try{
+   notify('กำลังตรวจสอบประวัติในบัญชี…');
+   await syncOwner();
+   if(!current()||!el('profileDialog').open)return;
+   if(remove){
+    const targets=[...shared].map(id=>({id}));
+    if(!targets.length)return notify('ยังไม่มีรายการที่แชร์');
+    if(!confirm('หยุดแชร์ผลตรวจทั้ง '+targets.length+' รายการ รวมรูปและพิกัดที่แนบไว้ใช่ไหม? ประวัติส่วนตัวและการค้นหาโปรไฟล์จะคงเดิม'))return notify('ยกเลิกแล้ว');
+    await revoke(targets);
+    return notify('หยุดแชร์ผลตรวจทั้งหมดแล้ว');
+   }
+   // Check historical rows against this account's private Firestore path.
+   const saved=await cloudBase().collection('inspections').get(server);
+   if(!current()||!el('profileDialog').open)return;
+   const byId=new Map(saved.docs.map(d=>[d.id,d.data()]));
+   const rows=ownRows();
+   if(!rows.length)return notify('ยังไม่มีผลตรวจในบัญชีนี้');
+   const valid=rows.every(r=>{
+    const s=byId.get(r.id);
+    return s&&s.id===r.id&&mine(s)&&s.date===r.date&&s.projectId===r.projectId&&s.pole===r.pole;
+   });
+   if(!valid)return notify('มีรายการที่ยังไม่ตรงกับข้อมูลในบัญชี กรุณารอซิงก์แล้วลองใหม่');
+   const account=publicFields({checked:true});
+   const legacy=rows.filter(r=>!r.inspectorUid).length;
+   const photoFor=r=>photos&&(r.image||byId.get(r.id).image);
+   const withGPS=r=>points&&hasPoleGPS(r.gps);
+   const summary=['แชร์ผลตรวจ '+rows.length+' รายการ รวมผลจำลอง '+rows.filter(r=>r.demo||r.modelVersion==='DEMO').length+' รายการ',
+    'ผู้ใช้ที่ยืนยันอีเมลทุกคน รวมถึงคนนอกหน่วยงาน จะเห็นชื่อ '+account.name+' รูปโปรไฟล์ ตำแหน่ง หน่วยงาน ชื่อโครงการ รหัสเสาและลูกถ้วย วันเวลา และผลตรวจ',
+    'แนบภาพ '+rows.filter(photoFor).length+' รายการ · พิกัด '+rows.filter(withGPS).length+' รายการ',
+    'แทนที่รายการเดิมที่ตรงกันตามตัวเลือกนี้ ไม่แชร์รายการในอนาคต',
+    legacy?'รวม '+legacy+' รายการเก่าที่ไม่มีรหัสบัญชีผู้ตรวจ ยืนยันว่าคุณเป็นผู้ตรวจและมีสิทธิ์แชร์ทุกรายการหรือไม่?':'ยืนยันการแชร์ทั้งหมดหรือไม่?'];
+   if(!confirm(summary.join('\n\n')))return notify('ยกเลิกแล้ว ยังไม่ได้เปลี่ยนการแชร์');
+   const payload=[];
+   for(const r of rows){
+    const src=photoFor(r);
+    let image='';
+    if(src){
+     if(!/^data:image\/(jpeg|png|webp);base64,/i.test(src))throw Error('photo');
+     try{image=await thumbnail(src,800)}catch{image=await thumbnail(src,480)}
+    }
+    payload.push(reportData(r,image,withGPS(r)));
+   }
+   // Keep each write below the Firestore request limit, including photos.
+   while(done<payload.length){
+    const part=[];
+    let bytes=0;
+    for(let i=done;i<payload.length&&part.length<350&&bytes<6000000;i++){
+     part.push(payload[i]);bytes+=payload[i].image.length+5000;
+    }
+    notify('กำลังแชร์ '+done+' / '+payload.length+' รายการ…');
+    await cloudDb.runTransaction(async tx=>{
+     if(!current()||!navigator.onLine||!rows.every(r=>records.includes(r)&&visibleRecord(r)))throw Error('changed');
+     tx.set(profile(),account);
+     for(const data of part)tx.set(doc(data),data);
+    });
+    for(const data of part)shared.add(data.id);
+    done+=part.length;remember();
+   }
+   notify('แชร์แล้ว '+done+' รายการ · ผู้ดูสามารถกดรีเฟรชที่ประวัติของผู้อื่น');
+  }catch(e){
+   notify((done?'สำเร็จแล้ว '+done+' รายการ · ':'')+(e.message==='changed'?'ประวัติเปลี่ยนไป กรุณาตรวจสอบแล้วลองใหม่':reason(e)));
+  }finally{
+   bulkBusy=false;controls.forEach(b=>b.disabled=false);showSharedCount();
+  }
+ }
  function updateStats(){
   if(!current())return;
   const sites=new Set(),poles=new Set();
   let total=0,damaged=0,demos=0;
   for(const r of records){
-   if((r.inspectorUid&&r.inspectorUid!==user.uid)||!visibleRecord(r))continue;
+   if(!mine(r)||!visibleRecord(r))continue;
    const project=r.projectId||'legacy',pole=String(r.pole??'').trim().toLowerCase();
    if(project!=='legacy')sites.add(project);
    if(pole)poles.add(JSON.stringify([project,pole]));
@@ -199,6 +287,13 @@ const People=(()=>{
  }
  function open(){
   draft={...me};
+  if(!bulkBusy){
+   el('allImages').checked=el('allPoints').checked=false;
+   el('bulkPanel').open=false;
+   el('bulkStatus').textContent='';
+   el('sharedTotal').textContent='ตรวจสอบการแชร์…';
+   syncOwner().catch(()=>{el('sharedTotal').textContent='ตรวจสอบยอดแชร์ไม่ได้'});
+  }
   el('accountName').textContent=me.name||'ตั้งชื่อผู้ตรวจสอบ';
   updateStats();
   el('myAccount').textContent=user.email+' · '+(user.emailVerified?'ยืนยันแล้ว':'ยังไม่ยืนยัน');
@@ -211,6 +306,8 @@ const People=(()=>{
   me={name:u.displayName||'',role:'',office:'',avatar:'',staff:'',phone:''};
   try{readLocal();shared=new Set(JSON.parse(localStorage.getItem(key+':verifiedShares')||'[]'))}catch{}
   apply();startProfile();
+  el('shareAll').onclick=()=>bulk(false);
+  el('stopAll').onclick=()=>bulk(true);
   el('publishEntry').onclick=()=>changeEntry(false);
   el('hideEntry').onclick=()=>changeEntry(true);
   el('retryEntry').onclick=readEntry;
@@ -222,7 +319,7 @@ const People=(()=>{
   el('avatarFile').onchange=async e=>{
    const file=e.target.files[0];if(!file)return;
    const url=URL.createObjectURL(file);
-   const saveButton=el('profileForm').querySelector('button.btn');saveButton.disabled=true;
+   const saveButton=el('profileForm').querySelector('button.btn:not([type])');saveButton.disabled=true;
    try{photo=await thumbnail(url,140);el('avatarPreview').replaceChildren(avatar({...me,avatar:photo}))}
    catch{el('profileMessage').textContent='อ่านภาพไม่ได้ กรุณาเลือกภาพใหม่'}
    finally{URL.revokeObjectURL(url);saveButton.disabled=false}
@@ -257,7 +354,7 @@ const People=(()=>{
  async function syncOwner(){
   await allowed();
   const rows=await reports().where('audience','==','verified').where('shared','==',true).where('uid','==',user.uid).get(server);
-  const saved=rows.empty?null:await profile().get(server);
+  const saved=rows.empty||el('profileDialog').open?null:await profile().get(server);
   shared=new Set(rows.docs.map(d=>d.data().id));remember();
   if(current()&&saved?.exists&&!Object.keys(stamps).length&&!localStorage.getItem(key)&&!el('profileDialog').open){
    const {name,role,office,avatar}=saved.data();
@@ -272,7 +369,7 @@ const People=(()=>{
   if(e.message==='blocked'||e.code==='permission-denied')return 'กรุณายืนยันอีเมลแล้วเข้าสู่ระบบใหม่ หากยังไม่สำเร็จให้ติดต่อผู้ดูแล';
   return 'เชื่อมต่อข้อมูลที่แชร์ไม่ได้ กรุณาลองอีกครั้ง';
  }
- function remember(){localStorage.setItem(key+':verifiedShares',JSON.stringify([...shared]))}
+ function remember(){showSharedCount();try{localStorage.setItem(key+':verifiedShares',JSON.stringify([...shared]))}catch{}}
  async function revoke(rows){
   for(let i=0;i<rows.length;i+=400){
    const batch=cloudDb.batch();
@@ -290,13 +387,19 @@ const People=(()=>{
   }
  }
  async function beforeTrash(rows){
-  const sent=rows.filter(r=>r.inspectorUid===user.uid&&shared.has(r.id));
+  if(bulkBusy){alert('กรุณารอให้การแชร์เสร็จก่อนลบ');throw Error('busy')}
+  const sent=rows.filter(r=>mine(r)&&shared.has(r.id));
   if(!sent.length)return;
   try{await revoke(sent)}catch(e){alert('ยังหยุดแชร์ไม่ได้ กรุณาเชื่อมต่ออินเทอร์เน็ตก่อนลบ');throw e}
  }
  function attach(box,r){
   if(!r.inspectorUid||r.inspectorUid!==user.uid){
-   box.append(node('p','รายการเดิมไม่ได้ผูกกับบัญชีผู้ตรวจ จึงไม่เปิดแชร์','note'));return;
+   if(!r.inspectorUid&&shared.has(r.id)){
+    const undo=button('หยุดแชร์รายการนี้',async()=>{
+     try{await revoke([r]);undo.replaceWith(node('p','หยุดแชร์แล้ว','note'))}catch(e){alert(reason(e))}
+    },'btn light');box.append(undo);
+   }else if(!r.inspectorUid)box.append(button('แชร์ประวัติเก่าจากโปรไฟล์ของฉัน',()=>{open();el('bulkPanel').open=true},'btn light'));
+   return;
   }
   const bio=button('',open,'personLink');bio.append(identity(me,'โปรไฟล์ของฉัน'));box.prepend(bio);
   const details=node('details'),status=node('p','','note');
@@ -318,8 +421,7 @@ const People=(()=>{
    const previouslyShared=shared.has(r.id);
    try{
     await allowed();
-    const data={audience:'verified',shared:consent.checked,consentId:consent.checked?r.id:null,uid:user.uid,id:r.id,project:projectName(r.projectId),pole:r.pole,unit:r.insulatorId||'',date:r.date,damage:r.damage,dirt:r.dirt,percent:r.percent,demo:!!r.demo,
-     image:image?.checked?await thumbnail(r.image,800):'',lat:point?.checked?Number(r.gps.lat):null,lng:point?.checked?Number(r.gps.lng):null};
+    const data=reportData(r,image?.checked?await thumbnail(r.image,800):'',point?.checked&&hasPoleGPS(r.gps));
     if(!records.some(x=>x.id===r.id)||!projectExists(r.projectId))throw Error('missing');
     shared.add(r.id);remember();
     const batch=cloudDb.batch();batch.set(profile(),publicFields(consent));batch.set(doc(r),data);await batch.commit();

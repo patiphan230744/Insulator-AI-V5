@@ -55,6 +55,17 @@
 <div class="line"><h3>โปรไฟล์ของฉัน</h3><button type="button" onclick="this.closest('dialog').close()">ปิด</button></div>
 <form id="profileForm">
 <div class="personHead"><span id="avatarPreview"></span><div><strong id="accountName"></strong><div id="myCounts" class="note"></div></div></div>
+<details id="bulkPanel">
+<summary>แชร์ข้อมูลการตรวจทั้งหมด</summary>
+<p class="note">ทุกโครงการในบัญชี รวมประวัติเก่า เฉพาะที่บันทึกถึงตอนนี้ ผู้ใช้ที่ยืนยันอีเมลทุกคนจะเห็นโปรไฟล์และผลตรวจที่แชร์</p>
+<label class="shareOption"><input id="allImages" type="checkbox" autocomplete="off">แนบภาพผลตรวจที่มี</label>
+<label class="shareOption"><input id="allPoints" type="checkbox" autocomplete="off">แนบพิกัดเสาที่มี</label>
+<p class="note">เมื่อแชร์ซ้ำ ตัวเลือกนี้จะแทนที่ภาพและพิกัดเดิมที่แชร์ไว้</p>
+<button type="button" id="shareAll" class="btn">แชร์ทั้งหมด</button>
+<button type="button" id="stopAll" class="btn light" hidden>หยุดแชร์ทั้งหมด</button>
+<p class="note" id="bulkStatus" role="status"></p>
+</details>
+<div id="sharedTotal" class="note"></div>
 <label>รูปโปรไฟล์<input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
 <button id="removeAvatar" type="button">เอารูปออก</button>
 <label>ชื่อ–นามสกุล<input required maxlength="80" id="myName" autocomplete="name"></label>
@@ -248,5 +259,5 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="js/core.js?v=stats40"></script><script src="js/firebase.js?v=cloud38"></script><script src="js/private-sync.js?v=cloud38"></script>
-<script src="js/people.js?v=directory41"></script><script src="js/field.js?v=cloud38"></script></body>
+<script src="js/people.js?v=bulk42"></script><script src="js/field.js?v=cloud38"></script></body>
 </html>
