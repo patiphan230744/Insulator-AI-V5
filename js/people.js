@@ -8,7 +8,7 @@ const People=(()=>{
  const reports=()=>cloudDb.collection('surveyReports');
  const profile=()=>cloudDb.collection('surveyProfiles').doc(user.uid);
  const doc=r=>reports().doc(user.uid+'_'+r.id);
- const publicFields=()=>({name:me.name,office:me.office,role:me.role,avatar:me.avatar});
+ const publicFields=()=>({shared:true,name:me.name,office:me.office,role:me.role,avatar:me.avatar});
  const avatar=p=>{
   const a=node('span',(p.name||'ผ').slice(0,1),'portrait');
   if(p.avatar?.startsWith('data:image/jpeg;base64,')){const img=node('img');img.alt='';img.src=p.avatar;a.replaceChildren(img)}
@@ -80,9 +80,10 @@ const People=(()=>{
  }
  async function syncOwner(){
   await allowed();
-  const [rows,saved]=await Promise.all([reports().where('uid','==',user.uid).get(server),profile().get(server)]);
+  const rows=await reports().where('shared','==',true).where('uid','==',user.uid).get(server);
+  const saved=rows.empty?null:await profile().get(server);
   shared=new Set(rows.docs.map(d=>d.data().id));remember();
-  if(saved.exists&&!localStorage.getItem(key)&&!el('profileDialog').open){
+  if(saved?.exists&&!localStorage.getItem(key)&&!el('profileDialog').open){
    const {name,role,office,avatar}=saved.data();
    me={...me,name,role,office,avatar};apply();
   }
@@ -109,7 +110,7 @@ const People=(()=>{
   }
   if(!shared.size){
    try{
-    const remaining=await reports().where('uid','==',user.uid).limit(1).get(server);
+    const remaining=await reports().where('shared','==',true).where('uid','==',user.uid).limit(1).get(server);
     if(remaining.empty)await profile().delete();
    }catch{}
   }
@@ -135,12 +136,12 @@ const People=(()=>{
   const point=hasPoleGPS(r.gps)?option('แนบพิกัดเสา'):null;
   const send=button('แชร์ผลตรวจ',async()=>{
    if(!me.name){open();return}
-   if(!confirm('แชร์โปรไฟล์ ชื่อโครงการ รหัสเสาและลูกถ้วย วันเวลา และผลตรวจกับเจ้าหน้าที่ที่ได้รับสิทธิ์หรือไม่?'))return;
+   if(!confirm('แชร์โปรไฟล์ของคุณ ชื่อโครงการ รหัสเสาและลูกถ้วย วันเวลา และผลตรวจครั้งนี้กับเจ้าหน้าที่ที่ได้รับอนุมัติทุกคนหรือไม่?'))return;
    send.disabled=true;stop.disabled=true;
    const previouslyShared=shared.has(r.id);
    try{
     await allowed();
-    const data={uid:user.uid,id:r.id,project:projectName(r.projectId),pole:r.pole,unit:r.insulatorId||'',date:r.date,damage:r.damage,dirt:r.dirt,percent:r.percent,demo:!!r.demo,
+    const data={shared:true,uid:user.uid,id:r.id,project:projectName(r.projectId),pole:r.pole,unit:r.insulatorId||'',date:r.date,damage:r.damage,dirt:r.dirt,percent:r.percent,demo:!!r.demo,
      image:image?.checked?await thumbnail(r.image,800):'',lat:point?.checked?Number(r.gps.lat):null,lng:point?.checked?Number(r.gps.lng):null};
     if(!records.some(x=>x.id===r.id)||!projectExists(r.projectId))throw Error('missing');
     shared.add(r.id);remember();
@@ -162,10 +163,10 @@ const People=(()=>{
   notice='กำลังโหลดประวัติที่แชร์…';el('peopleStatus').textContent=notice;
   try{
    await allowed();
-   const [p,r]=await Promise.all([cloudDb.collection('surveyProfiles').get(server),reports().orderBy('date','desc').get(server)]);
+   const [p,r]=await Promise.all([cloudDb.collection('surveyProfiles').where('shared','==',true).get(server),reports().where('shared','==',true).get(server)]);
    if(token!==generation)return;
    profiles=new Map(p.docs.map(d=>[d.id,d.data()]));
-   list=r.docs.map(d=>d.data()).filter(x=>x.uid!==user.uid&&profiles.has(x.uid));
+   list=r.docs.map(d=>d.data()).sort(newestFirst).filter(x=>x.uid!==user.uid&&profiles.has(x.uid));
    notice='';render();
   }catch(e){if(token===generation){notice=reason(e);el('peopleStatus').textContent=notice}}
  }
