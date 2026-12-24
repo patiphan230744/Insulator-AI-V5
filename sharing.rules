@@ -34,7 +34,7 @@ service cloud.firestore {
   }
   match /surveyReports/{report}{
    function validSurvey(d){
-    return d.shared == true && d.keys().hasOnly(['shared','uid','id','project','pole','unit','date','damage','dirt','percent','demo','image','lat','lng'])
+    return d.shared == true && d.consentId == d.id && d.keys().hasOnly(['shared','consentId','uid','id','project','pole','unit','date','damage','dirt','percent','demo','image','lat','lng'])
      && d.uid==request.auth.uid && d.id is string && d.id.matches('[0-9]+-[a-z0-9]+') && report==d.uid+'_'+d.id
      && d.project is string && d.project.size()<=300 && d.pole is string && d.pole.size()<=160
      && d.unit is string && d.unit.size()<=180 && d.date is string && d.date.size()<=32

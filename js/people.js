@@ -8,7 +8,7 @@ const People=(()=>{
  const reports=()=>cloudDb.collection('surveyReports');
  const profile=()=>cloudDb.collection('surveyProfiles').doc(user.uid);
  const doc=r=>reports().doc(user.uid+'_'+r.id);
- const publicFields=()=>({shared:true,name:me.name,office:me.office,role:me.role,avatar:me.avatar});
+ const publicFields=consent=>({shared:consent.checked,name:me.name,office:me.office,role:me.role,avatar:me.avatar});
  const avatar=p=>{
   const a=node('span',(p.name||'ผ').slice(0,1),'portrait');
   if(p.avatar?.startsWith('data:image/jpeg;base64,')){const img=node('img');img.alt='';img.src=p.avatar;a.replaceChildren(img)}
@@ -65,7 +65,7 @@ const People=(()=>{
    const updated={name,avatar:photo,role:el('myRole').value.trim(),office:el('myOffice').value.trim(),staff:el('staffCode').value.trim(),phone:el('myPhone').value.trim()};
    try{localStorage.setItem(key,JSON.stringify(updated))}catch{el('profileMessage').textContent='บันทึกไม่ได้ กรุณาตรวจพื้นที่ในเครื่อง';return}
    me=updated;apply();el('profileDialog').close();
-   if(shared.size)try{await allowed();await profile().set(publicFields())}catch{alert('บันทึกในเครื่องแล้ว แต่ยังอัปเดตโปรไฟล์ที่แชร์ไม่ได้')}
+   if(shared.size)alert('บันทึกในเครื่องแล้ว หากต้องการเปลี่ยนโปรไฟล์ที่คนอื่นเห็น ให้กดอัปเดตการแชร์จากรายการที่แชร์ไว้')
   };
   el('mine').onclick=()=>tab(false);el('others').onclick=()=>tab(true);
   el('byTime').onclick=()=>view('time');el('byPerson').onclick=()=>view('person');
@@ -134,22 +134,27 @@ const People=(()=>{
   }
   const image=r.image?option('แนบภาพผลตรวจ'):null;
   const point=hasPoleGPS(r.gps)?option('แนบพิกัดเสา'):null;
+  const consent=option('ยินยอมให้เจ้าหน้าที่ที่ได้รับอนุมัติทุกคนเห็นโปรไฟล์และผลตรวจเฉพาะรายการนี้');
+  consent.checked=false;consent.autocomplete='off';
   const send=button('แชร์ผลตรวจ',async()=>{
+   if(!consent.checked)return;
    if(!me.name){open();return}
    if(!confirm('แชร์โปรไฟล์ของคุณ ชื่อโครงการ รหัสเสาและลูกถ้วย วันเวลา และผลตรวจครั้งนี้กับเจ้าหน้าที่ที่ได้รับอนุมัติทุกคนหรือไม่?'))return;
-   send.disabled=true;stop.disabled=true;
+   consent.disabled=true;send.disabled=true;stop.disabled=true;
    const previouslyShared=shared.has(r.id);
    try{
     await allowed();
-    const data={shared:true,uid:user.uid,id:r.id,project:projectName(r.projectId),pole:r.pole,unit:r.insulatorId||'',date:r.date,damage:r.damage,dirt:r.dirt,percent:r.percent,demo:!!r.demo,
+    const data={shared:consent.checked,consentId:consent.checked?r.id:null,uid:user.uid,id:r.id,project:projectName(r.projectId),pole:r.pole,unit:r.insulatorId||'',date:r.date,damage:r.damage,dirt:r.dirt,percent:r.percent,demo:!!r.demo,
      image:image?.checked?await thumbnail(r.image,800):'',lat:point?.checked?Number(r.gps.lat):null,lng:point?.checked?Number(r.gps.lng):null};
     if(!records.some(x=>x.id===r.id)||!projectExists(r.projectId))throw Error('missing');
     shared.add(r.id);remember();
-    const batch=cloudDb.batch();batch.set(profile(),publicFields());batch.set(doc(r),data);await batch.commit();
+    const batch=cloudDb.batch();batch.set(profile(),publicFields(consent));batch.set(doc(r),data);await batch.commit();
     status.textContent='แชร์แล้ว';stop.hidden=false;send.textContent='อัปเดตการแชร์';
    }catch(e){if(!previouslyShared){shared.delete(r.id);try{remember()}catch{}}status.textContent=reason(e)}
-   finally{send.disabled=false;stop.disabled=false}
+   finally{consent.checked=false;consent.disabled=false;send.disabled=true;stop.disabled=false}
   },'btn');
+  send.disabled=true;
+  consent.onchange=()=>{send.disabled=!consent.checked};
   const stop=button('หยุดแชร์',async()=>{
    try{await revoke([r]);stop.hidden=true;send.textContent='แชร์ผลตรวจ';status.textContent='หยุดแชร์แล้ว'}
    catch(e){status.textContent=reason(e)}

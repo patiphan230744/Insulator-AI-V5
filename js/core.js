@@ -417,7 +417,7 @@ async function saveResult(){
  const canvas=$("canvas");
  const record={
   id:String(Date.now())+"-"+Math.random().toString(36).slice(2,9),
-  pole,inspector,inspectorUid:cloudAuth.currentUser.uid,
+  pole,inspector,shared:false,inspectorUid:cloudAuth.currentUser.uid,
   insulatorId:$("insulatorSelect").value,
   date:new Date().toISOString(),
   damage:result.damage,
