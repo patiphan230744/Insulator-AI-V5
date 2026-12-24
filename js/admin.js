@@ -55,7 +55,21 @@
   if(!owner||owner!==cloudAuth.currentUser)return;
   panel.showModal();directory();
  }
- const errorText=e=>e.code==='permission-denied'?'ไม่มีสิทธิ์เข้าถึง':e.message==='changed'?'ข้อมูลเปลี่ยนแล้ว กรุณาโหลดใหม่':'ดำเนินการไม่สำเร็จ กรุณาตรวจเครือข่ายและโหลดใหม่';
+ function errorText(e){
+  if(e?.message==='changed')return 'ข้อมูลเปลี่ยนแล้ว กรุณาโหลดใหม่';
+  const code=String(e?.code||e?.name||'unknown').replace(/^firestore\//,'');
+  const message={
+   'permission-denied':'ไม่มีสิทธิ์อ่านหรือแก้ไขรายการนี้',
+   'unauthenticated':'กรุณาเข้าสู่ระบบใหม่',
+   'unavailable':'ติดต่อ Firestore ไม่ได้ชั่วคราว',
+   'deadline-exceeded':'หมดเวลารอข้อมูล',
+   'resource-exhausted':'ใช้ทรัพยากรหรือโควตาเกินกำหนด',
+   'failed-precondition':'Firestore ยังไม่พร้อมสำหรับคำขอนี้',
+   'invalid-argument':'รูปแบบคำขอไม่ถูกต้อง',
+   'aborted':'คำขอถูกยกเลิก กรุณาลองอีกครั้ง'
+  }[code];
+  return (message||'เกิดข้อผิดพลาด')+' ('+code+')';
+ }
  async function directory(){
   clear();const t=view;title.textContent='จัดการระบบ';
   body.append(make('small','บัญชีจาก Firestore · ค้นหาด้วยชื่อหรือเปิดด้วย UID'));
@@ -92,20 +106,45 @@
   body.append(button('‹ รายชื่อผู้ใช้',directory,'light'),make('h3',name),make('small',id));
   const staff=db.collection('staffApprovals').doc(id),base=db.collection('users').doc(id);
   const roles=make('div'),rows=make('div'),more=button('โหลดผลตรวจเพิ่ม',()=>page(),'light');
-  body.append(roles,make('small','สิทธิ์เจ้าหน้าที่ใช้กับโครงการร่วมที่ตรวจสถานะอนุมัติ'),make('h3','ผลตรวจส่วนตัวบนคลาวด์'),rows,more);
-  let last;
+  body.append(roles,make('small','สิทธิ์เจ้าหน้าที่ใช้กับโครงการร่วมที่ตรวจสถานะอนุมัติ'),make('h3','ผลตรวจส่วนตัวบนคลาวด์'),rows);
+  const notice=make('small');notice.setAttribute('role','status');
+  body.append(notice,more);
+  const results=base.collection('inspections');
+  let last, simple=false, size=3;
+  async function fetchPage(){
+   let q=results;
+   if(!simple)q=q.orderBy(firebase.firestore.FieldPath.documentId(),'desc');
+   if(last)q=q.startAfter(last);
+   return q.limit(size).get(server);
+  }
   async function page(){
-   more.disabled=true;more.textContent='กำลังโหลด…';
+   if(!valid(t)||more.disabled)return;
+   more.disabled=true;more.textContent='กำลังโหลด…';notice.textContent='';
    try{
-    let q=base.collection('inspections').orderBy(firebase.firestore.FieldPath.documentId(),'desc').limit(6);
-    if(last)q=q.startAfter(last);
-    const snap=await q.get(server);
+    let snap;
+    try{snap=await fetchPage()}
+    catch(e){
+     if(!valid(t))return;
+     const code=String(e?.code||'').replace(/^firestore\//,'');
+     if(['permission-denied','unauthenticated','unavailable','resource-exhausted'].includes(code))throw e;
+     if(!last&&!simple){
+      simple=true;
+     }else if(size===1)throw e;
+     size=1;
+     snap=await fetchPage();
+    }
     if(!valid(t))return;
     if(!last&&snap.empty)rows.append(make('p','ยังไม่มีผลตรวจบนคลาวด์'));
-    for(const d of snap.docs){rows.append(record(d,t));last=d}
-    more.hidden=snap.size<6;more.textContent='โหลดผลตรวจเพิ่ม';
-   }catch(e){if(valid(t))more.textContent=errorText(e)+' · ลองอีกครั้ง'}
-   finally{more.disabled=false}
+    for(const d of snap.docs){
+     try{rows.append(record(d,t))}
+     catch(e){rows.append(make('small','แสดงผลตรวจ '+d.id+' ไม่ได้ · '+errorText(e)))}
+     last=d;
+    }
+    if(simple&&!snap.empty)notice.textContent='แสดงตามลำดับรหัสจากเก่าไปใหม่';
+    more.hidden=snap.size<size;more.textContent='โหลดผลตรวจเพิ่ม';
+   }catch(e){
+    if(valid(t)){notice.textContent='โหลดผลตรวจไม่ได้ · '+errorText(e);more.textContent='ลองอีกครั้ง'}
+   }finally{more.disabled=false}
   }
   page();
   try{
@@ -134,13 +173,15 @@
  }
  function record(doc,t,saved=false){
   const r=doc.data(),a=make('article'),label='เสา '+(r.pole||'–')+' · '+(r.insulatorId||'–');
-  a.append(make('strong',label),make('small',(r.demo?'ผลจำลอง · ':'')+(r.date?new Date(r.date).toLocaleString('th-TH'):'')+' · '+(r.inspector||'–')));
+  a.append(make('strong',label),make('small',(r.demo?'ผลจำลอง · ':'')+(r.date?(typeof r.date.toDate==='function'?r.date.toDate():new Date(r.date)).toLocaleString('th-TH'):'')+' · '+(r.inspector||'–')));
   if(/^data:image\/(jpeg|png|webp);base64,/i.test(r.image||'')){
    const img=make('img');img.src=r.image;img.loading='lazy';img.alt=label;a.append(img);
   }else a.append(make('small','ไม่มีภาพบนคลาวด์'));
   a.append(make('p','เสียหาย '+(r.damage??'–')+' · สกปรก '+(r.dirt??'–')));
   if(r.gps)a.append(make('small','GPS '+r.gps.lat+', '+r.gps.lng));
-  const status=document.getElementById('workStatus').cloneNode(true);status.removeAttribute('id');status.setAttribute('aria-label','สถานะงาน');
+  const status=make('select');
+  for(const [v,label] of [['inspected','ตรวจแล้ว / รอยืนยัน'],['followup','ต้องตรวจซ้ำ'],['completed','ยืนยันผลแล้ว']])status.add(new Option(label,v));
+  status.setAttribute('aria-label','สถานะงาน');
   if(!Array.from(status.options).some(o=>o.value===r.status))status.add(new Option('คงสถานะเดิม',''));
   status.value=r.status||'';
   const notes=make('textarea');notes.value=r.remarks||'';notes.placeholder='หมายเหตุ';notes.setAttribute('aria-label','หมายเหตุ');
