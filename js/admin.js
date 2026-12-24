@@ -173,9 +173,20 @@
  }
  function record(doc,t,saved=false){
   const r=doc.data(),a=make('article'),label='เสา '+(r.pole||'–')+' · '+(r.insulatorId||'–');
-  a.append(make('strong',label),make('small',(r.demo?'ผลจำลอง · ':'')+(r.date?(typeof r.date.toDate==='function'?r.date.toDate():new Date(r.date)).toLocaleString('th-TH'):'')+' · '+(r.inspector||'–')));
+  const date=r.date?(typeof r.date.toDate==='function'?r.date.toDate():new Date(r.date)).toLocaleString('th-TH'):'ไม่ระบุวันที่';
+  const wrap=make('div'),toggle=button('ลูกถ้วย '+(r.insulatorId||'ไม่ระบุรหัส')+' · เสา '+(r.pole||'–'),expand,'row');
+  const hint=make('small');
+  toggle.append(make('small',(r.demo?'ผลจำลอง · ':'')+date),hint);wrap.append(toggle,a);
+  let image;
+  function expand(){
+   a.hidden=!a.hidden;
+   toggle.setAttribute('aria-expanded',String(!a.hidden));
+   hint.textContent=a.hidden?(image?'ดูภาพและรายละเอียด ›':'ดูรายละเอียด ›'):'ซ่อนรายละเอียด ▴';
+   if(!a.hidden&&image&&!image.src)image.src=r.image;
+  }
+  a.append(make('small','ผู้ตรวจ '+(r.inspector||'–')));
   if(/^data:image\/(jpeg|png|webp);base64,/i.test(r.image||'')){
-   const img=make('img');img.src=r.image;img.loading='lazy';img.alt=label;a.append(img);
+   const img=make('img');image=img;img.loading='lazy';img.alt=label;a.append(img);
   }else a.append(make('small','ไม่มีภาพบนคลาวด์'));
   a.append(make('p','เสียหาย '+(r.damage??'–')+' · สกปรก '+(r.dirt??'–')));
   if(r.gps)a.append(make('small','GPS '+r.gps.lat+', '+r.gps.lng));
@@ -197,15 +208,15 @@
      if(remove)tx.delete(doc.ref);else tx.update(doc.ref,patch);
     });
     if(valid(t)){
-     if(remove)a.replaceChildren(make('small',label+' · ลบจากคลาวด์แล้ว'));
+     if(remove)wrap.replaceChildren(make('small',label+' · ลบจากคลาวด์แล้ว'));
      else {
       const latest=await doc.ref.get(server);
-      if(valid(t)&&latest.exists)a.replaceWith(record(latest,t,true));
+      if(valid(t)&&latest.exists)wrap.replaceWith(record(latest,t,true));
      }
     }
    }catch(e){if(valid(t)){result.textContent=errorText(e);save.disabled=del.disabled=notes.disabled=status.disabled=false}}
   }
   const save=button('บันทึกการแก้ไข',()=>change(false)),del=button('ลบผลตรวจบนคลาวด์',()=>change(true),'danger');
-  a.append(status,notes,save,del,result);return a;
+  a.append(status,notes,save,del,result);a.hidden=saved;expand();return wrap;
  }
 })();
