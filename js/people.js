@@ -5,10 +5,10 @@ const People=(()=>{
  const button=(text,action,cls='')=>{const b=node('button',text,cls);b.type='button';b.onclick=action;return b};
  let notice='',user,me,key,photo='',list=[],profiles=new Map(),mode='time',selected='',generation=0,shared=new Set();
  const server={source:'server'};
- const reports=()=>cloudDb.collection('surveyReports');
- const profile=()=>cloudDb.collection('surveyProfiles').doc(user.uid);
+ const reports=()=>cloudDb.collection('verifiedReports');
+ const profile=()=>cloudDb.collection('verifiedProfiles').doc(user.uid);
  const doc=r=>reports().doc(user.uid+'_'+r.id);
- const publicFields=consent=>({shared:consent.checked,name:me.name,office:me.office,role:me.role,avatar:me.avatar});
+ const publicFields=consent=>({audience:'verified',shared:consent.checked,name:me.name,office:me.office,role:me.role,avatar:me.avatar});
  const avatar=p=>{
   const a=node('span',(p.name||'ผ').slice(0,1),'portrait');
   if(p.avatar?.startsWith('data:image/jpeg;base64,')){const img=node('img');img.alt='';img.src=p.avatar;a.replaceChildren(img)}
@@ -46,7 +46,7 @@ const People=(()=>{
  function init(u){
   user=u;key='surveyProfile:'+u.uid;
   me={name:u.displayName||'',role:'',office:'',avatar:'',staff:'',phone:''};
-  try{Object.assign(me,JSON.parse(localStorage.getItem(key)||'{}'));shared=new Set(JSON.parse(localStorage.getItem(key+':shared')||'[]'))}catch{}
+  try{Object.assign(me,JSON.parse(localStorage.getItem(key)||'{}'));shared=new Set(JSON.parse(localStorage.getItem(key+':verifiedShares')||'[]'))}catch{}
   apply();
   // Recover the owner's sharing state on a different browser without importing other accounts' private data.
   syncOwner().catch(()=>{});
@@ -80,7 +80,7 @@ const People=(()=>{
  }
  async function syncOwner(){
   await allowed();
-  const rows=await reports().where('shared','==',true).where('uid','==',user.uid).get(server);
+  const rows=await reports().where('audience','==','verified').where('shared','==',true).where('uid','==',user.uid).get(server);
   const saved=rows.empty?null:await profile().get(server);
   shared=new Set(rows.docs.map(d=>d.data().id));remember();
   if(saved?.exists&&!localStorage.getItem(key)&&!el('profileDialog').open){
@@ -90,15 +90,13 @@ const People=(()=>{
  }
  async function allowed(){
   if(!cloudDb||!user.emailVerified||cloudAuth.currentUser?.uid!==user.uid)throw Error('blocked');
-  const grant=await cloudDb.collection('staffApprovals').doc(user.uid).get(server);
-  if(!grant.exists||grant.data().active!==true)throw Error('blocked');
  }
  function reason(e){
   if(e.message==='photo')return 'รูปใหญ่เกินไป กรุณาแชร์โดยไม่แนบภาพ';
-  if(e.message==='blocked'||e.code==='permission-denied')return 'ยังไม่มีสิทธิ์ดูหรือแชร์ประวัติ กรุณาติดต่อผู้ดูแลโครงการ';
+  if(e.message==='blocked'||e.code==='permission-denied')return 'กรุณายืนยันอีเมลแล้วเข้าสู่ระบบใหม่ หากยังไม่สำเร็จให้ติดต่อผู้ดูแล';
   return 'เชื่อมต่อข้อมูลที่แชร์ไม่ได้ กรุณาลองอีกครั้ง';
  }
- function remember(){localStorage.setItem(key+':shared',JSON.stringify([...shared]))}
+ function remember(){localStorage.setItem(key+':verifiedShares',JSON.stringify([...shared]))}
  async function revoke(rows){
   for(let i=0;i<rows.length;i+=400){
    const batch=cloudDb.batch();
@@ -110,7 +108,7 @@ const People=(()=>{
   }
   if(!shared.size){
    try{
-    const remaining=await reports().where('shared','==',true).where('uid','==',user.uid).limit(1).get(server);
+    const remaining=await reports().where('audience','==','verified').where('shared','==',true).where('uid','==',user.uid).limit(1).get(server);
     if(remaining.empty)await profile().delete();
    }catch{}
   }
@@ -126,25 +124,25 @@ const People=(()=>{
   }
   const bio=button('',open,'personLink');bio.append(identity(me,'โปรไฟล์ของฉัน'));box.prepend(bio);
   const details=node('details'),status=node('p','','note');
-  details.append(node('summary','แชร์กับเจ้าหน้าที่ที่ได้รับสิทธิ์'));
+  details.append(node('summary','แชร์กับผู้ใช้ที่ยืนยันอีเมลทุกคน'));
   
   function option(label){
    const l=node('label','','shareOption'),input=node('input');input.type='checkbox';
    l.append(input,document.createTextNode(label));details.append(l);return input;
   }
   const image=r.image?option('แนบภาพผลตรวจ'):null;
-  const point=hasPoleGPS(r.gps)?option('แนบพิกัดเสา'):null;
-  const consent=option('ยินยอมให้เจ้าหน้าที่ที่ได้รับอนุมัติทุกคนเห็นโปรไฟล์และผลตรวจเฉพาะรายการนี้');
+  const point=hasPoleGPS(r.gps)?option('แนบพิกัดเสาให้ผู้ใช้ที่ยืนยันอีเมลทุกคนเห็น'):null;
+  const consent=option('ยินยอมให้ผู้ใช้ที่ยืนยันอีเมลทุกคนเห็นโปรไฟล์และผลตรวจเฉพาะรายการนี้');
   consent.checked=false;consent.autocomplete='off';
   const send=button('แชร์ผลตรวจ',async()=>{
    if(!consent.checked)return;
    if(!me.name){open();return}
-   if(!confirm('แชร์โปรไฟล์ของคุณ ชื่อโครงการ รหัสเสาและลูกถ้วย วันเวลา และผลตรวจครั้งนี้กับเจ้าหน้าที่ที่ได้รับอนุมัติทุกคนหรือไม่?'))return;
+   if(!confirm('แชร์โปรไฟล์ของคุณ ชื่อโครงการ รหัสเสาและลูกถ้วย วันเวลา และผลตรวจครั้งนี้กับผู้ใช้ที่ยืนยันอีเมลทุกคนหรือไม่?'))return;
    consent.disabled=true;send.disabled=true;stop.disabled=true;
    const previouslyShared=shared.has(r.id);
    try{
     await allowed();
-    const data={shared:consent.checked,consentId:consent.checked?r.id:null,uid:user.uid,id:r.id,project:projectName(r.projectId),pole:r.pole,unit:r.insulatorId||'',date:r.date,damage:r.damage,dirt:r.dirt,percent:r.percent,demo:!!r.demo,
+    const data={audience:'verified',shared:consent.checked,consentId:consent.checked?r.id:null,uid:user.uid,id:r.id,project:projectName(r.projectId),pole:r.pole,unit:r.insulatorId||'',date:r.date,damage:r.damage,dirt:r.dirt,percent:r.percent,demo:!!r.demo,
      image:image?.checked?await thumbnail(r.image,800):'',lat:point?.checked?Number(r.gps.lat):null,lng:point?.checked?Number(r.gps.lng):null};
     if(!records.some(x=>x.id===r.id)||!projectExists(r.projectId))throw Error('missing');
     shared.add(r.id);remember();
@@ -168,7 +166,7 @@ const People=(()=>{
   notice='กำลังโหลดประวัติที่แชร์…';el('peopleStatus').textContent=notice;
   try{
    await allowed();
-   const [p,r]=await Promise.all([cloudDb.collection('surveyProfiles').where('shared','==',true).get(server),reports().where('shared','==',true).get(server)]);
+   const [p,r]=await Promise.all([cloudDb.collection('verifiedProfiles').where('audience','==','verified').where('shared','==',true).get(server),reports().where('audience','==','verified').where('shared','==',true).get(server)]);
    if(token!==generation)return;
    profiles=new Map(p.docs.map(d=>[d.id,d.data()]));
    list=r.docs.map(d=>d.data()).sort(newestFirst).filter(x=>x.uid!==user.uid&&profiles.has(x.uid));
